@@ -90,7 +90,9 @@ const ref=()=>"REZ-"+new Date(now()).toISOString().slice(2,10).replace(/-/g,"")+
 const activeCount=ownerId=>listings().filter(l=>l.owner===ownerId&&l.status==="active").length;
 
 // ----- v4 helpers -----
-const CITYLL={Lusaka:[-15.4167,28.2833],Ndola:[-12.96,28.64],Kitwe:[-12.81,28.21],Kabwe:[-14.44,28.45],Livingstone:[-17.85,25.86],Chingola:[-12.53,27.85],Kasama:[-10.21,31.18]};
+const CITYLL={Lusaka:[-15.4167,28.2833],Ndola:[-12.96,28.64],Kitwe:[-12.81,28.21],Kabwe:[-14.44,28.45],Livingstone:[-17.85,25.86],Chingola:[-12.53,27.85],Kasama:[-10.21,31.18],Choma:[-16.81,26.98],Chipata:[-13.63,32.65],Mongu:[-15.25,23.13],Solwezi:[-12.17,26.39],Mansa:[-11.2,28.89],Chinsali:[-10.55,32.07]};
+// v7: agent pay = size base + travel beyond the free walking distance.
+function agentPay(a,l){const P=C.AGENT_PAY||{size:{small:100,medium:150,large:250},freeKm:2,perKm:10,maxTravel:200};const band=(C.SIZE_BY_TYPE||{})[l&&l.type]||"medium";const d=km(a,l);const travel=d>=9999?0:Math.min(P.maxTravel,Math.max(0,Math.ceil(d-P.freeKm))*P.perKm);return{band,base:P.size[band],travel,km:d,total:P.size[band]+travel}}
 const km=(a,b)=>{if(!a||!b||a.lat==null||b.lat==null)return 9999;const r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dg=r(b.lng-a.lng),h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dg/2)**2;return 12742*Math.asin(Math.sqrt(h))};
 const ACTIVE_T=["open","offered","accepted","submitted"];
 // One live task per listing that needs an inspection: fee recorded (or no fee due) and not yet inspected, or annual re-verification paid.
@@ -123,6 +125,13 @@ function discountBand(){const lv=C.DEMAND_LEVEL||"normal",r=(C.BOOST_DEMAND_RULE
 // Role applications (landlord / agent). Status: submitted → under_review → approved | declined.
 // Document file contents are never written to localStorage or the repo — only local file names for the UI.
 function roleApps(){return get("roleApps",[])}
+function activateRole(a){const u=userById(a.userId);if(!u)return;const roles=[...new Set([...(u.roles||["tenant"]),a.kind])];const patch={roles,role:u.role==="tenant"?a.kind:u.role};
+ if(a.kind==="agent"){const ll=CITYLL[a.baseCity]||CITYLL.Lusaka;patch.agentId=a.agentId||("REZ-AG-"+uid().toUpperCase());
+  patch.agent={...(u.agent||{}),status:"approved",email:u.email,nrc:a.idNumber||"",experienceYears:+a.experienceYears||0,experience:a.experience||"",licenceType:"none",docs:[{id:"d"+uid(),name:a.idFileName||"ID",kind:"id_document",size:0,uploadedAt:now()}],
+   baseCity:a.baseCity||"Lusaka",areas:[a.baseCity||"Lusaka"],availability:[],lat:ll[0],lng:ll[1],locSource:"city",agreementAt:now(),agreementVersion:C.AGENT_AGREEMENT_VERSION,submittedAt:a.created,reviewedAt:now(),reviewedBy:(DB.user()||{}).name||"REZ",kit:{status:"to_collect",items:C.AGENT_KIT||[]}}}
+ set("users",users().map(x=>x.id===a.userId?{...x,...patch}:x));
+ if(a.kind==="agent"){const me=DB.user();if(me&&me.id!==a.userId)try{issueCert(a.userId,me)}catch(e){}}
+ notify(a.userId,"role_active",{},"#/account?role="+a.kind,{title:a.kind==="landlord"?"You're a REZ landlord":"You're a REZ agent",body:a.kind==="landlord"?"You can list properties now.":"Your agent kit is ready to collect, and you can take inspections near you."})}
 function saveRoleApp(app){const a=roleApps();const i=a.findIndex(x=>x.id===app.id);if(i<0)a.push(app);else a[i]=app;set("roleApps",a);return app}
 const DB={
  now,DAY,plan,subActive,feeRequired,
@@ -136,12 +145,13 @@ const DB={
   const app={id:"ra"+uid(),userId:u.id,kind,status:"submitted",created:now(),updated:now(),...fields};
   saveRoleApp(app);return app},
  /** Moves an application into under_review or sets approved/declined. */
+ // v7: approved -> the applicant pays (landlord: first month of a plan; agent: agent kit) -> REZ records the payment -> role active.
  setRoleAppStatus(id,status,note){const a=roleApps().find(x=>x.id===id);if(!a)throw Error("Application not found");
   a.status=status;a.updated=now();a.reviewNote=note||"";saveRoleApp(a);
-  if(status==="approved"){const patch={};if(a.kind==="landlord"){patch.roles=[...new Set([...(userById(a.userId)?.roles||["tenant"]),"landlord"])];patch.role="landlord"}
-   if(a.kind==="agent"){patch.roles=[...new Set([...(userById(a.userId)?.roles||["tenant"]),"agent"])];patch.role="agent";patch.agentId=a.agentId||("REZ-AG-"+uid().toUpperCase())}
-   set("users",users().map(x=>x.id===a.userId?{...x,...patch}:x))}
+  if(status==="approved"||status==="declined"){const k=a.kind==="landlord"?"landlord":"agent";notify(a.userId,"role_"+status,{},"#/account",{title:status==="approved"?`Your ${k} application is approved`:`Your ${k} application was declined`,body:status==="approved"?`Open Account to pay and switch on your ${k} tools.`:(note||"")})}
+  if(status==="active")activateRole(a);
   return a},
+ roleAppsAll:()=>roleApps(),
 
  // ----- landlord: create / submit -----
  addListing(l,{draft}={}){const a=raw();const n={...l,id:"u"+uid(),created:now(),vstatus:draft?"draft":"awaiting_payment",payConfirmed:false,notes:[]};a.push(n);set("listings",a);if(!draft)DB.submitForVerification(n.id);return n},
@@ -160,7 +170,7 @@ const DB={
   upd(id,{hidden:false,leavingDate:leavingDate||null,reactivatedAt:now()});log(id,leavingDate?`Tenant leaving ${leavingDate}: relisted early.`:"Reactivated by landlord.");
   return subActive(u)?{ok:true}:{needPayment:true}},
  // ----- payments (placeholder: nothing is charged) -----
- createPayment({purpose,listingId,landlord,amount,method,planId,weeks,discount}){const p={id:uid(),ref:ref(),purpose,listingId:listingId||null,landlord,amount,method,planId:planId||null,weeks:weeks||null,discount:discount||null,status:"pending",created:now()};set("payments",[...get("payments",[]),p]);return p},
+ createPayment({purpose,listingId,landlord,amount,method,planId,weeks,discount,roleAppId}){const p={id:uid(),ref:ref(),purpose,roleAppId:roleAppId||null,listingId:listingId||null,landlord,amount,method,planId:planId||null,weeks:weeks||null,discount:discount||null,status:"pending",created:now()};set("payments",[...get("payments",[]),p]);return p},
  payments:()=>get("payments",[]),
  // Staff records a payment that arrived outside the site (e.g. mobile money). Boaz verifies transaction_id + amount + timestamp.
  recordPayment(pid,{transaction_id,amount,paid_at,recorded_by}){
@@ -170,6 +180,7 @@ const DB={
   if(ps.some(x=>x.transaction_id===transaction_id))throw Error("This transaction ID is already recorded");
   Object.assign(p,{status:"recorded",transaction_id,paid_amount:+amount,paid_at,recorded_by,recorded_at:now(),boaz_verified:false});set("payments",ps);
   if(p.purpose==="verification"&&p.listingId){const l=listing(p.listingId);if(l.vstatus==="verified"){upd(p.listingId,{renewalPaid:true});log(p.listingId,`Annual re-verification fee recorded (txn ${transaction_id}). Inspection task created.`,recorded_by)}else{upd(p.listingId,{payConfirmed:true,feePaid:true});log(p.listingId,`Verification fee recorded (txn ${transaction_id}).`,recorded_by)}}
+  if(p.roleAppId){const ra=roleApps().find(x=>x.id===p.roleAppId);if(ra&&ra.status==="approved")DB.setRoleAppStatus(ra.id,"active")}
   if(p.purpose==="subscription"){const u=userById(p.landlord);const from=Math.max(now(),u.subPaidUntil||0);DB.updateUser({subPaidUntil:from+C.LISTING_PERIOD_DAYS*DAY,plan:p.planId||u.plan},u.id)}
   if(p.purpose==="boost"&&p.listingId){const l=listing(p.listingId);const wk=Math.min(C.BOOST.maxWeeks,Math.max(1,+p.weeks||1));upd(p.listingId,{boostUntil:Math.max(now(),l.boostUntil||0)+wk*7*DAY,boostWeeks:wk});log(p.listingId,`Boost ${wk} week(s) recorded (txn ${transaction_id}).`,recorded_by)}
   return p},
@@ -198,7 +209,11 @@ const DB={
  // ----- accounts -----
  users, userById,
  user:()=>get("session",null)&&userById(get("session")),
- signUp({name,email,password,role,google,phone}){const us=users();if(us.find(u=>u.email===email))throw Error("An account with this email already exists");const roles=["tenant"];const u={id:uid(),name,email,password,role:"tenant",roles,phone:phone||"",google:!!google,plan:"starter",subPaidUntil:0,saved:[],trips:[],meets:{},created:now()};us.push(u);set("users",us);set("session",u.id);return u},
+ signUp({name,email,password,role,google,apple,phone}){const us=users();if(us.find(u=>u.email===email))throw Error("An account with this email already exists");const roles=["tenant"];const viaProvider=!!(google||apple);const u={id:uid(),name,email,password,role:"tenant",roles,phone:phone||"",google:!!google,apple:!!apple,emailVerified:viaProvider,verifyCode:viaProvider?null:String(100000+Math.floor(Math.random()*900000)),plan:"starter",subPaidUntil:0,saved:[],trips:[],meets:{},created:now()};us.push(u);set("users",us);set("session",u.id);return u},
+ // v7: email sign-ups confirm their email with a 6-digit code. Google and Apple accounts are already confirmed.
+ isVerified:u=>!!u&&u.emailVerified!==false,
+ resendCode(){const u=DB.user();if(!u)throw Error("Sign in first");const c=String(100000+Math.floor(Math.random()*900000));DB.updateUser({verifyCode:c,codeSentAt:now()});return c},
+ verifyEmail(code){const u=DB.user();if(!u)throw Error("Sign in first");if(String(code).trim()!==String(u.verifyCode))throw Error("That code doesn't match. Check the email and try again.");DB.updateUser({emailVerified:true,verifyCode:null,verifiedAt:now()});return true},
  signIn(email,password){const u=users().find(u=>u.email===email&&u.password===password);if(!u)throw Error("Wrong email or password");set("session",u.id);return u},
  signOut(){localStorage.removeItem(K("session"))},
  updateUser(p,id){const s=id||get("session");set("users",users().map(u=>u.id===s?{...u,...p}:u))},
@@ -262,7 +277,8 @@ const DB={
  assignTask(tid,agentId,by){const a=userById(agentId);if(!DB.canInspect(a))throw Error("Only approved REZ inspectors with a valid certificate can take tasks");
   const t=updTask(tid,{status:"offered",agentId,assignedBy:by,offeredAt:now()});const l=listing(t.listingId);log(t.listingId,`Inspection task offered to field agent ${a.name}.`,by);
   notify(agentId,"agent_task_assigned",{agent_name:a.name,listing_title:l.title,address:`${l.address}, ${l.city}`,distance:km(a.agent,l).toFixed(1)+" km",commission:"K"+t.commission},"#/agent");return t},
- acceptTask(tid,visitDate){const u=DB.user(),t=DB.task(tid);if(!DB.canInspect(u))throw Error(u?.agent?.status==="approved"?"Your REZ inspector certificate isn't valid. Ask REZ to renew it.":"Only approved REZ inspectors can take tasks. Your application is waiting for REZ review.");
+ agentPay,
+ acceptTask(tid,visitDate){const u=DB.user(),t=DB.task(tid);if(u&&u.agent&&t){const l=listing(t.listingId);if(l)updTask(tid,{commission:agentPay(u.agent,l).total})}if(!DB.canInspect(u))throw Error(u?.agent?.status==="approved"?"Your REZ inspector certificate isn't valid. Ask REZ to renew it.":"Only approved REZ inspectors can take tasks. Your application is waiting for REZ review.");
   if(listing(t.listingId)?.owner===u.id)throw Error("You can't inspect your own property");
   if(!(t.status==="open"||(t.status==="offered"&&t.agentId===u.id)))throw Error("This task is no longer available");if(!visitDate)throw Error("Pick a visit date");
   updTask(tid,{status:"accepted",agentId:u.id,acceptedAt:now(),visitDate});const l=listing(t.listingId);

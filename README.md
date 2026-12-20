@@ -68,3 +68,14 @@ open index.html   # macOS; on Linux use xdg-open
 - Example listings restored (no sample/example tags on cards). Starter allows 10 photos.
 - Boost calculator: 1–20 weeks (5 recommended), live package + boost estimate. Weekly boost rate K100.
 - Test role accounts seeded for preview (credentials not shown in the UI).
+
+## v7 (20 December 2026, preview branch `rez-roles-preview`, not live)
+Built on the role-toggle branch (PR #2). Nothing here is on `main` or GitHub Pages.
+- **Four roles.** Admin (staff portal, now titled REZ admin), tenant (everyone who signs up), landlord (houses, rooms, shops and other property) and agent. One account can hold landlord and agent at the same time; the text toggle on Account switches between them.
+- **Sign-up.** Continue with Google, Continue with Apple (iCloud), or email. Email sign-ups confirm a 6-digit code before they can apply, save, list or inspect; browsing stays open. Google and Apple are still stand-ins until Supabase Auth. `EMAIL_CODE_ON_SCREEN` shows the code in the preview because email sending is off.
+- **Sign-in page** explains REZ: the three goals from the launch proposal, the three ways to use an account, and the plan prices.
+- **Becoming a landlord or agent:** apply (ID, selfie, TPIN, address; landlords add proof of ownership; agents add home town and experience) → admin approves or declines in **Role applications** → the person pays (landlord: first month of a plan; agent: `AGENT_KIT_FEE` for the reflector vest, REZ ID card and gear) → staff record the payment in Payments → the role switches on. Agents get their inspector certificate at that point. `PAYMENTS_ENABLED` is still false: paying only creates a reference.
+- **Agent pay** = size base (`AGENT_PAY.size`, by property type via `SIZE_BY_TYPE`) + `perKm` for every km beyond `freeKm` (about a 20-minute walk) from the agent's home, capped at `maxTravel`. Agents see it on each task; it's locked in when they accept. Not shown publicly.
+- **Provinces.** All ten provinces, with towns added for Southern (Choma), Eastern (Chipata), Muchinga (Chinsali), Luapula (Mansa), North-Western (Solwezi) and Western (Mongu). Home filters by province then town; cards and listings show the province.
+- **Home on a laptop** now uses the full screen width. "Recommended for you" is a moving strip (left to right) that stops on hover or touch, can be dragged with the mouse, and opens a home on click; featured homes lead it. "All listings" follows with prices and a count, then "Why REZ".
+- All new prices (`AGENT_KIT_FEE`, `AGENT_PAY`) are drafts in `config.js` until Shadrick confirms them.

@@ -27,6 +27,19 @@ window.REZ_CONFIG = {
   AGENT_COMMISSION: 150,                // internal only — public UI must not show amounts
   AGENT_AGREEMENT_VERSION: "v1",
   DELIVERY_ENABLED: false,
+  // ----- v7: roles (draft numbers until Shadrick confirms) -----
+  // A tenant who is approved as a landlord pays the first month of the plan they pick (PLANS above).
+  // A tenant who is approved as an agent pays a one-off agent kit fee: reflector vest, REZ ID card and REZ merchandise.
+  AGENT_KIT_FEE: 300,
+  AGENT_KIT: ["Reflector vest", "REZ agent ID card", "REZ t-shirt and cap"],
+  // Agent pay per approved inspection = size base + travel. Travel is free inside FREE_KM (about a 20-minute walk),
+  // then PER_KM for every km after that, capped at MAX_TRAVEL. Shown to the agent on each task; not shown publicly.
+  AGENT_PAY: { size: { small: 100, medium: 150, large: 250 }, freeKm: 2, perKm: 10, maxTravel: 200 },
+  // Property size band by type (used for agent pay).
+  SIZE_BY_TYPE: { room: "small", flat: "small", apartment: "small", boarding: "medium", house: "medium", shop: "medium", land: "large", farm: "large" },
+  // Email sign-ups must confirm their email before they can apply, save, list or inspect.
+  // Until email sending is switched on, the preview shows the code on screen.
+  EMAIL_CODE_ON_SCREEN: true,
   // Payment order: mobile money first, Binance (crypto), PayPal last. No account numbers or wallet addresses in the UI.
   PAY_METHODS: [
     { id: "mtn", name: "MTN Mobile Money", icon: "📱", color: "#FFCB05", group: "mobile" },

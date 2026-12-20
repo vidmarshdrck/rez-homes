@@ -13,8 +13,8 @@ const css = fs.readFileSync(path.join(root, "styles.css"), "utf8");
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8");
 
 assert.ok(app.includes('class="role-toggle'), "role switch uses .role-toggle");
-assert.ok(app.includes("List a property"), "tenant-only apply copy");
-assert.ok(app.includes("Inspect for REZ"), "tenant-only inspect copy");
+assert.ok(app.includes("Become a landlord"), "tenant-only apply copy");
+assert.ok(app.includes("Become an agent"), "tenant-only agent copy");
 assert.ok(app.includes("application under review"), "pending status line");
 assert.ok(app.includes("#/account?role="), "role lives on the account query");
 assert.ok(app.includes("View public page"), "landlord public-page link");
