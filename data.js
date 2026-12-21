@@ -164,7 +164,7 @@ const fmtK=n=>"K"+Number(n||0).toLocaleString();
 const fmtDT=s=>s?new Date(s).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"";
 function tplData(a){const l=listing(a.listingId)||{},ll=userById(l.owner)||{},t=userById(a.tenant)||{},base=location.origin+location.pathname;
  return{tenant_name:(a.name||t.name||"").split(" ")[0],listing_title:l.title||a.listingTitle,city:l.city||"",address:l.address||"",landlord_name:ll.name||"The landlord",landlord_phone:ll.phone||"(landlord phone)",
-  viewing_date:fmtDT(a.viewingAt),landlord_note_line:a.landlordNote?` Note from the landlord: "${a.landlordNote}"`:"",rent:fmtK(l.rent),deposit:fmtK(l.deposit),upfront:l.upfront,move_in_total:fmtK((l.rent||0)*(l.upfront||0)+(+l.deposit||0)),
+  viewing_date:fmtDT(a.viewingAt),landlord_note_line:a.landlordNote?` Note from the landlord: "${a.landlordNote}"`:"",rent:fmtK(l.rent),deposit:fmtK(a.depAgreed!=null?a.depAgreed:l.deposit),upfront:l.upfront,move_in_total:fmtK((l.rent||0)*(l.upfront||0)+(a.depAgreed!=null?a.depAgreed:(+l.deposit||0))),
   directions_url:`https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lng}`,listing_url:`${base}#/l/${l.id}`,site_url:base,landlord_wa_url:window.REZ_TPL?REZ_TPL.waLink(ll.phone,"Hi, about "+(l.title||"")):""}}
 function notify(userId,key,data,link,extra){const r=window.REZ_TPL?.render(key,"in_app",data)||{title:key,body:""};const n={id:uid(),userId,key,title:r.title,body:r.body,data,link:link||"",created:now(),read:false,channels:["in_app"],pendingChannels:["email","sms","whatsapp"],delivery:C.DELIVERY_ENABLED?"queued":"held",...(extra||{})};set("notifs",[...get("notifs",[]),n]);return n}
 function notifyApp(a,key){return notify(a.tenant,key,tplData(a),"#/l/"+a.listingId,{appId:a.id,listingId:a.listingId,tenantPhone:a.phone,tenantEmail:a.tenantEmail})}
@@ -347,10 +347,13 @@ const DB={
  setIncidentStatus(id,status){const me=DB.user();if(!isStaffU(me))throw Error("REZ staff only");set("incidents",get("incidents",[]).map(i=>i.id===id?{...i,status,reviewedBy:me.name,reviewedAt:now()}:i))},
  saveTenantProfile(p){DB.updateUser({profile:{...(DB.user()?.profile||{}),...p}})},
  // ----- acceptance -> notification (in-app now; email/SMS/WhatsApp at launch) -----
- acceptApplication(id,{viewingAt,note}={}){const a=get("apps",[]).find(x=>x.id===id);if(!a)throw Error("Application not found");
+ acceptApplication(id,{viewingAt,note,dep}={}){const a=get("apps",[]).find(x=>x.id===id);if(!a)throw Error("Application not found");
   const seen=a.seen==="yes";if(!seen&&!viewingAt)throw Error("Propose a viewing date and time");
-  set("apps",get("apps",[]).map(x=>x.id===id?{...x,status:"Accepted",acceptedAt:now(),viewingAt:seen?null:viewingAt,landlordNote:note||""}:x));
-  return notifyApp({...a,viewingAt,landlordNote:note||""},seen?"application_accepted_pay":"application_accepted_viewing")},
+  let depAgreed=null;if(a.depOffer!=null){if(dep!=="offer"&&dep!=="keep")throw Error("Choose whether to agree to the lower deposit");depAgreed=dep==="offer"?a.depOffer:a.depAsked}
+  set("apps",get("apps",[]).map(x=>x.id===id?{...x,status:"Accepted",acceptedAt:now(),viewingAt:seen?null:viewingAt,landlordNote:note||"",depAgreed}:x));
+  const n=notifyApp({...a,viewingAt,landlordNote:note||"",depAgreed},seen?"application_accepted_pay":"application_accepted_viewing");
+  if(depAgreed!=null){const line=depAgreed===a.depOffer?` The landlord agreed to a ${fmtK(depAgreed)} deposit.`:` The landlord kept the deposit at ${fmtK(depAgreed)}.`;set("notifs",get("notifs",[]).map(x=>x.id===n.id?{...x,body:(x.body||"")+line}:x));n.body=(n.body||"")+line}
+  return n},
  declineApplication(id){const a=get("apps",[]).find(x=>x.id===id);DB.setAppStatus(id,"Declined");return notifyApp(a,"application_declined")},
  tplData,
  notifications:uid2=>get("notifs",[]).filter(n=>n.userId===(uid2||get("session"))).sort((a,b)=>b.created-a.created),
