@@ -704,3 +704,38 @@ body.navanim .fade{animation:up .35s cubic-bezier(.16,1,.3,1) both}
 .starpick button{transition:color .12s,border-color .12s,background .12s}
 .starpick button.on{color:#E0A000;border-color:#F2B705;background:#FFF8DF}
 .starword{display:block;min-height:1.4em;font-size:var(--fs-label);color:var(--mut);margin:-2px 0 4px}
+
+/* ===== v8.3: home slides back, Search button, listing gallery ===== */
+.home-stack>.carousel{display:block!important;order:1;margin:var(--sp-3) 0 var(--sp-4);height:300px;border-radius:20px}
+@media(min-width:760px){.home-stack>.carousel{height:420px;border-radius:24px}}
+.home-stack>#homesearch{order:2}
+.ovl{padding:var(--sp-5)}
+.ovl h1{font-size:var(--fs-h1);line-height:1.15;margin:0 0 var(--sp-2);color:#fff;max-width:18ch}
+@media(min-width:760px){.ovl h1{font-size:2.5rem}.ovl{padding:var(--sp-6)}}
+.ovl .lead{color:#e8f2ec;max-width:52ch}
+.ovl .pill{margin-top:var(--sp-4)}
+.dots{top:auto;bottom:var(--sp-4);right:var(--sp-4);gap:6px}
+.dots button{width:10px;height:10px;padding:0;border:0;border-radius:9px;background:rgba(255,255,255,.55);cursor:pointer;transition:width .2s,background .2s}
+.dots button.on{width:24px;background:#fff}
+.sbar .sf-go{display:inline-flex;gap:8px;align-items:center;justify-content:center;min-height:48px;padding:0 24px;font-size:var(--fs-body)}
+@media(max-width:759px){.sbar .sf-go{width:100%;grid-column:1/-1}}
+/* gallery: big photo with arrows, then every photo in a row */
+.gallery{outline:none}
+.gmain{position:relative;aspect-ratio:4/3;border-radius:16px;overflow:hidden;background:#e9efeb}
+@media(min-width:900px){.gmain{aspect-ratio:16/10}}
+.gimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .25s;user-select:none}
+.gimg.on{opacity:1}
+.garr{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.92);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.garr:hover{background:#fff}.garr:active{transform:translateY(-50%) scale(.94)}
+.gprev{left:12px}.gnext{right:12px}
+.gcount{position:absolute;right:12px;bottom:12px;z-index:3;background:rgba(14,26,20,.72);color:#fff;font-size:var(--fs-label);font-weight:600;padding:4px 10px;border-radius:999px;font-variant-numeric:tabular-nums}
+.gthumbs{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 4px;scrollbar-width:thin;scroll-snap-type:x proximity}
+.gthumb{flex:none;width:88px;height:66px;padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;background:#e9efeb;cursor:pointer;opacity:.7;scroll-snap-align:center;transition:opacity .15s,border-color .15s}
+.gthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.gthumb.on{border-color:var(--g);opacity:1}.gthumb:hover{opacity:1}
+@media(min-width:900px){.gthumb{width:104px;height:72px}}
+.detail-hero .tags{top:12px;left:12px}
+/* listing page: photos left and wide, the summary to the right; on phones photos first, then the summary */
+.dtop{display:grid;gap:var(--sp-5);margin-top:var(--sp-2);grid-template-columns:minmax(0,1fr)}
+@media(min-width:980px){.dtop{grid-template-columns:minmax(0,1.8fr) minmax(320px,1fr);align-items:start}.dsum{position:sticky;top:80px}}
+.detail .dcols{margin-top:var(--sp-5)}

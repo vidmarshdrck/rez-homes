@@ -13,7 +13,7 @@ const CITYLL={Lusaka:[-15.4167,28.2833],Ndola:[-12.96,28.64],Kitwe:[-12.81,28.21
 // v7: REZ's three goals, from the launch proposal. Shown on the sign-in page and the home page.
 const GOALS=[["Vacant homes, easy to find","Every empty room, house, shop and plot across Zambia in one place, free to browse.","#/","Browse homes"],["Landlords stay occupied","Landlords reach serious tenants fast and fill their properties sooner.","#/pricing","See plans for landlords"],["Earn by verifying","Approved REZ agents inspect and verify properties near them and earn points toward their pay.","#/agent-info","How agents work"]];
 const PRICES=[["Under K1,000",0,999],["K1,000–2,000",1000,2000],["K2,000–5,000",2000,5000],["K5,000+",5000,1e9]];
-const SLIDES=[["img/p3.jpg","Find your next <span>home</span>, fast."],["img/p8.jpg","Rooms for <span>students</span>, close to campus."],["img/p6.jpg","Family homes in <span>7 cities</span>."],["img/p2.jpg","Every listing <span>inspected</span> by REZ."]];
+const SLIDES=[["img/p3.jpg","Find your next <span>home</span>, fast."],["img/p8.jpg","Rooms for <span>students</span>, close to campus."],["img/p6.jpg","Family homes in <span>all ten provinces</span>."],["img/p2.jpg","Verified homes, <span>inspected</span> by REZ."]];
 const VSTEPS=[["draft","Draft"],["awaiting_payment","Awaiting verification payment"],["inspection_scheduled","Inspection scheduled"],["verified","Verified"]];
 const VLABEL={draft:"Draft",awaiting_payment:"Awaiting verification payment",inspection_scheduled:"Inspection scheduled",verified:"Verified",rejected:"Rejected"};
 const SLABEL={removed:"Removed by REZ",draft:"Draft",verification:"In verification",rejected:"Rejected",unpaid:"Verified · pay plan to go live",active:"Active",occupied:"Occupied · hidden",expired:"Expired · fee unpaid"};
@@ -89,11 +89,10 @@ function home(){
  const q=hashParts().params,qp=q.get("province");
  if(qp&&PROVINCES[qp]){F.provinces=[qp];F.cities=F.cities.filter(c=>provinceOf(c)===qp);history.replaceState(history.state,"","#/")}
  app.innerHTML=`<div class="home-stack fade">
- <section class="mhero" aria-label="Find a home">
-  <h1>Find a home to rent in Zambia</h1>
-  <p class="lead">Rooms, boarding houses, family homes and shops in all ten provinces. Rent, deposit and what the landlord asks for are on every listing.</p>
- </section>
- <section id="homesearch" aria-label="Search homes">${searchBar(false)}</section>
+ <section class="carousel" id="car" aria-label="REZ Homes">${SLIDES.map((s,i)=>`<div class="slide${i?"":" on"}" style="background-image:url('${s[0]}')"></div>`).join("")}
+  <div class="ovl"><h1 id="hl">${SLIDES[0][1]}</h1><p class="lead">Rooms, boarding houses, family homes and shops in all ten provinces. Rent, deposit and what the landlord asks for are on every listing.</p><a class="pill pill-gold" href="#/" id="carSearch">Search homes</a></div>
+  <div class="dots">${SLIDES.map((_,i)=>`<button type="button" class="${i?"":"on"}" data-slide="${i}" aria-label="Picture ${i+1}"></button>`).join("")}</div></section>
+ <section id="homesearch" aria-label="Search homes">${searchBar(true)}</section>
  <section id="provquick" aria-label="Province"><div class="chips">${Object.keys(PROVINCES).map(p=>`<button type="button" class="chip${F.provinces[0]===p?" on":""}" data-prov="${esc(p)}">${p}</button>`).join("")}</div></section>
  <div id="recwrap">${recMarquee(homeCtx())}</div>
  <section id="listings"><div class="sechead"><h2>All homes</h2><span class="count" id="lcount"></span></div><div id="grid" class="grid"></div></section>
@@ -104,6 +103,12 @@ function home(){
  </div>`;
  bindPhotoCarousels(app);
  bindMarquee($("#recwrap"));
+ // slides change every 5 seconds; tapping a dot jumps to that picture
+ {let i=0;const sl=[...app.querySelectorAll(".slide")],dt=[...app.querySelectorAll(".dots button")],hl=$("#hl");
+  const show=n=>{sl[i].classList.remove("on");dt[i].classList.remove("on");i=(n+sl.length)%sl.length;sl[i].classList.add("on");dt[i].classList.add("on");hl.innerHTML=SLIDES[i][1]};
+  const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;if(!reduce)timer=setInterval(()=>show(i+1),5000);
+  dt.forEach(b=>b.onclick=()=>{clearInterval(timer);show(+b.dataset.slide);if(!reduce)timer=setInterval(()=>show(i+1),5000)});
+  $("#carSearch").onclick=e=>{e.preventDefault();$("#homesearch").scrollIntoView({behavior:"smooth"});setTimeout(()=>$("#sProv")&&$("#sProv").focus({preventScroll:true}),400)}}
  const pq=$("#provquick");pq.onclick=e=>{const b=e.target.closest("[data-prov]");if(!b)return;const p=b.dataset.prov,off=F.provinces[0]===p;F.provinces=off?[]:[p];F.cities=[];
   pq.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",!off&&c.dataset.prov===p));$("#sProv").value=off?"":p;$("#sProv").onchange()};
  bindSearchBar(()=>{grid();const pr=F.provinces[0];pq.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c.dataset.prov===pr))});
@@ -118,7 +123,7 @@ function searchBar(withButton){const prov=F.provinces[0]||"",towns=prov?PROVINCE
  <label class="sf sf-type"><span>Type</span><select id="sType"><option value="">Any type</option>${Object.entries(TYPES).map(([k,v])=>`<option value="${k}"${F.types[0]===k?" selected":""}>${v}</option>`).join("")}</select></label>
  <label class="sf"><span>Price range</span><select id="sPrice"><option value="">Any price</option>${PRICES.map((p,i)=>`<option value="${i}"${F.price===i?" selected":""}>${p[0]}</option>`).join("")}</select></label>
  <label class="sf sf-bud"><span>Max budget <b id="sMaxL">${F.max>=20000?"Any":K(F.max)}</b></span><input type="range" id="sMax" min="500" max="20000" step="250" value="${F.max}" aria-label="Maximum monthly rent"></label>
- ${withButton?`<button class="pill pill-green sf-go" id="sGo">Search</button>`:""}
+ ${withButton?`<button type="submit" class="pill pill-green sf-go" id="sGo"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span></button>`:""}
  </form>`}
 function bindSearchBar(onChange){
  const read=()=>{const p=$("#sProv").value,t=$("#sTown").value,ty=$("#sType").value,pr=$("#sPrice").value;F.provinces=p?[p]:[];F.cities=t&&(!p||provinceOf(t)===p)?[t]:[];F.types=ty?[ty]:[];F.price=pr===""?null:+pr;F.max=+$("#sMax").value};
@@ -126,7 +131,7 @@ function bindSearchBar(onChange){
  ["#sTown","#sType","#sPrice"].forEach(id=>$(id).onchange=()=>{read();onChange&&onChange()});
  $("#sMax").oninput=e=>{F.max=+e.target.value;$("#sMaxL").textContent=F.max>=20000?"Any":K(F.max)};
  $("#sMax").onchange=()=>{read();onChange&&onChange()};
- const go=$("#sGo");if(go)go.onclick=()=>{read();onChange&&onChange();const g=$("#listings");if(g)g.scrollIntoView({behavior:"smooth"})};
+ const go=$("#sGo");if(go)go.onclick=e=>{e.preventDefault();read();onChange&&onChange();const g=$("#listings");if(g)g.scrollIntoView({behavior:"smooth"});const c=$("#lcount");if(c)toast(c.textContent+" found")};
 }
 /** v7: All homes, with search and filters, on its own page. Filters update the list in place without moving the page. */
 function listingsView(){const qp=hashParts().params.get("province");location.replace("#/"+(qp?"?province="+encodeURIComponent(qp):""))}
@@ -328,6 +333,18 @@ function incidentSheet(l){modal(`<h3 style="margin:0">Report a safety problem</h
  $("#icf").onsubmit=e=>{e.preventDefault();try{DB.reportIncident({listingId:l.id,...Object.fromEntries(new FormData(e.target))});closeSheet();toast("Report sent. REZ will check it.")}catch(x){$("#icerr").textContent=x.message}};
 }
 // ---------- Detail ----------
+/** v8.3: listing gallery. Big photo with left and right arrows (also swipe and the arrow keys), a counter, and a row of every photo below it. */
+function galleryHTML(photos){const list=(photos&&photos.length?photos:["img/p1.jpg"]);const one=list.length<2;
+ const arrow=(dir,d)=>`<button type="button" class="garr g${dir}" data-go="${dir==="prev"?-1:1}" aria-label="${dir==="prev"?"Previous":"Next"} photo"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg></button>`;
+ return`<div class="gallery" tabindex="0" aria-label="Photos of this home"><div class="gmain">${list.map((src,i)=>`<img class="gimg${i?"":" on"}" src="${esc(src)}" alt="Photo ${i+1} of ${list.length}" ${i?'loading="lazy"':""} draggable="false">`).join("")}
+ ${one?"":arrow("prev","M15 5l-7 7 7 7")+arrow("next","M9 5l7 7-7 7")+`<span class="gcount" aria-live="polite">1 / ${list.length}</span>`}</div>
+ ${one?"":`<div class="gthumbs" role="list">${list.map((src,i)=>`<button type="button" class="gthumb${i?"":" on"}" data-i="${i}" role="listitem" aria-label="Show photo ${i+1}"><img src="${esc(src)}" alt="" loading="lazy" draggable="false"></button>`).join("")}</div>`}</div>`}
+function bindGallery(root){const g=(root||document).querySelector(".gallery");if(!g)return;const imgs=[...g.querySelectorAll(".gimg")],th=[...g.querySelectorAll(".gthumb")],cnt=g.querySelector(".gcount");if(imgs.length<2)return;let i=0;
+ const show=n=>{i=(n+imgs.length)%imgs.length;imgs.forEach((x,j)=>x.classList.toggle("on",j===i));th.forEach((x,j)=>x.classList.toggle("on",j===i));if(cnt)cnt.textContent=`${i+1} / ${imgs.length}`;const t=th[i];if(t&&t.parentElement){const p=t.parentElement;{const x=t.offsetLeft-(p.clientWidth-t.clientWidth)/2;p.scrollTo?p.scrollTo({left:x,behavior:"smooth"}):(p.scrollLeft=x)}}};
+ g.querySelectorAll(".garr").forEach(b=>b.onclick=e=>{e.preventDefault();show(i+ +b.dataset.go)});
+ th.forEach(b=>b.onclick=()=>show(+b.dataset.i));
+ g.onkeydown=e=>{if(e.key==="ArrowLeft"){e.preventDefault();show(i-1)}if(e.key==="ArrowRight"){e.preventDefault();show(i+1)}};
+ const m=g.querySelector(".gmain");let sx=null;m.addEventListener("touchstart",e=>{sx=e.touches[0].clientX},{passive:true});m.addEventListener("touchend",e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>40)show(i+(dx<0?1:-1))})}
 /** v8.2: the listing's ratings and history card, rebuilt on its own after someone rates or reports. */
 function histHTML(l,u){const lr=DB.listingRating(l.id),pt=DB.pastTenants(l.id),inc=DB.incidents(l.id,{confirmedOnly:true}),revs=DB.reviews(l.id);return`<div class="card box hist"><h3>Ratings and history</h3>
    <div class="hstats"><div><small>Home rating</small><span>${stars(lr.avg,lr.count)}</span></div><div><small>Tenants through REZ</small><b>${pt}</b></div><div><small>Safety record</small><b class="${inc.length?"bad":"ok"}">${inc.length?`${inc.length} incident${inc.length===1?"":"s"} confirmed`:"No incidents reported"}</b></div></div>
@@ -346,7 +363,7 @@ function detail(id){
  const prov=provinceOf(l.city),lr=DB.listingRating(l.id),pt=DB.pastTenants(l.id),inc=DB.incidents(l.id,{confirmedOnly:true}),revs=DB.reviews(l.id);
  app.innerHTML=`<div class="detail fade"><a href="#/" class="backlink" data-back>← Back</a>${l.status!=="active"?`<div class="status-banner" style="margin:8px 0">Not public yet: ${esc(SLABEL[l.status])}. Only you and REZ staff can see this.</div>`:""}
  <div class="dtop">
-  <div class="detail-hero">${photoCarousel(l.photos,{hero:true})}${tags(l)}</div>
+  <div class="detail-hero">${galleryHTML(l.photos)}${tags(l)}</div>
   <aside class="dsum card box">
    <h1 class="dtitle">${esc(l.title)}</h1>
    <p class="dplace">${esc(TYPES[l.type]||"")} · ${esc(l.address||l.city)}${prov?`, ${esc(prov)} Province`:""}</p>
@@ -371,7 +388,7 @@ function detail(id){
  </div>
  ${recHTML("Similar homes","Same town, type or price range",recommend({cities:[l.city],types:[l.type],rent:l.rent},4,l.id))}</div>`;
  const m=mkMap("mini",[l.lat,l.lng],15,true);L.marker([l.lat,l.lng]).addTo(m);
- bindPhotoCarousels(app);
+ bindGallery(app);bindPhotoCarousels(app);
  $("#dir").onclick=()=>{if(l.owner!==u?.id)DB.trackVisit(id,"directions");dirSheet(l)};
  $("#enq").onclick=()=>DB.addEnquiry({listingId:id,landlord:l.owner,channel:"whatsapp",tenant:u?.id||null});
  $("#rep").onclick=()=>{location.href=wa(`Hi REZ, I'd like to report a listing that doesn't match: ${l.title} (${l.id}).`)};
