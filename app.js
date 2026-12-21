@@ -80,47 +80,70 @@ const recHTML=(title,why,list)=>list.length?`<section id="recs"><div class="sech
 
 // ---------- Home ----------
 /** Renders the home page with listings leading on mobile and the carousel kept for desktop. */
+// v7: each button opens its own page (Home, All homes, Pricing, Contact) instead of scrolling within one long page.
 function home(){
- const shownCities=F.provinces.length?CITIES.filter(c=>F.provinces.includes(provinceOf(c))):CITIES;
+ const all=sortF(DB.publicListings().slice()),latest=all.slice(0,6);
  app.innerHTML=`<div class="home-stack fade">
  <section class="mhero" aria-label="Browse homes">
   <h1>Homes for rent across Zambia</h1>
   <p class="lead">Boarding houses, rooms, family homes and shops in all ten provinces. Free to browse.</p>
+  <a class="pill pill-green mhero-cta" href="#/listings">Search homes</a>
  </section>
  <section class="carousel" id="car">${SLIDES.map((s,i)=>`<div class="slide${i?"":" on"}" style="background-image:url('${s[0]}')"></div>`).join("")}
- <div class="ovl"><p class="eyebrow">Rentals · Boarding houses · Shops · Zambia</p><h1 id="hl">${SLIDES[0][1]}</h1><p class="lead">Student rooms, family homes and shops. Deposit, upfront months and requirements shown before you visit.</p><a class="pill pill-gold" href="#search">Search homes</a></div>
+ <div class="ovl"><p class="eyebrow">Rentals · Boarding houses · Shops · Zambia</p><h1 id="hl">${SLIDES[0][1]}</h1><p class="lead">Student rooms, family homes and shops. Deposit, upfront months and requirements shown before you visit.</p><a class="pill pill-gold" href="#/listings">Search homes</a></div>
  <div class="dots">${SLIDES.map((_,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div></section>
+ <section id="provquick" aria-label="Browse by province"><div class="sechead"><h2>Browse by province</h2></div><div class="chips">${Object.keys(PROVINCES).map(p=>`<a class="chip" href="#/listings?province=${encodeURIComponent(p)}">${p}</a>`).join("")}</div></section>
+ <div id="recwrap">${recMarquee(homeCtx())}</div>
+ <section id="latest"><div class="sechead"><h2>Latest homes</h2><a class="pill pill-ghost sm" href="#/listings">See all ${all.length} homes</a></div><div class="grid">${latest.map(card).join("")||`<p class="empty">No listings yet.</p>`}</div></section>
+ <section id="goals" class="goals"><div class="sechead"><h2>Why REZ</h2></div><div class="goalgrid">${GOALS.map(g=>`<div class="card goal"><i>${g[0]}</i><b>${esc(g[1])}</b><p>${esc(g[2])}</p></div>`).join("")}</div></section>
+ <section id="homecards" class="homecards">
+  <div class="card box"><h2>List your property</h2><p class="note">Plans from ${K(CFG.PLANS[0].price)} a month. Tenants search free.</p><a class="pill pill-gold" href="#/pricing">See plans and prices</a></div>
+  <div class="card box"><h2>Become a REZ agent</h2><p class="note">Inspect and verify properties near you and get paid for each one.</p><a class="pill pill-gold" href="#/agent-info">How agents work</a></div>
+  <div class="card box"><h2>Need a hand?</h2><p class="note">Talk to REZ customer service on WhatsApp.</p><a class="pill pill-green" href="#/contact">Contact REZ</a></div>
+ </section>
+ </div>`;
+ let i=0;const sl=app.querySelectorAll(".slide"),dt=app.querySelectorAll(".dots i");
+ timer=setInterval(()=>{sl[i].classList.remove("on");dt[i].classList.remove("on");i=(i+1)%sl.length;sl[i].classList.add("on");dt[i].classList.add("on");$("#hl").innerHTML=SLIDES[i][1]},4500);
+ bindPhotoCarousels(app);
+ bindMarquee($("#recwrap"));
+}
+/** v7: All homes, with search and filters, on its own page. Filters update the list in place without moving the page. */
+function listingsView(){
+ const q=hashParts().params,qp=q.get("province");
+ if(qp&&PROVINCES[qp]&&!(F.provinces.length===1&&F.provinces[0]===qp)){F.provinces=[qp];F.cities=F.cities.filter(c=>provinceOf(c)===qp);history.replaceState(null,"","#/listings")}
+ const shownCities=F.provinces.length?CITIES.filter(c=>F.provinces.includes(provinceOf(c))):CITIES;
+ app.innerHTML=`<div class="fade listpage"><div class="sechead" style="padding-top:16px"><h1 class="pagetitle">All homes</h1><span class="note" id="lcount" style="margin:0"></span></div>
  <form id="search" class="card search home-search" onsubmit="return false">
   <span class="lbl">Province</span><div class="chips" id="provChips">${["All",...Object.keys(PROVINCES)].map(p=>`<button type="button" class="chip${(p==="All"?!F.provinces.length:F.provinces.includes(p))?" on":""}" data-p="${p}">${p}</button>`).join("")}</div>
   <span class="lbl">Town</span><div class="chips" id="cityChips">${["All",...shownCities].map(c=>`<button type="button" class="chip${(c==="All"?!F.cities.length:F.cities.includes(c))?" on":""}" data-c="${c}">${c}</button>`).join("")}</div>
   <span class="lbl">Type</span><div class="fl" id="typeT">${Object.entries(TYPES).map(([k,v])=>`<button type="button" class="chip t${F.types.includes(k)?" on":""}" data-t="${k}">${v}</button>`).join("")}</div>
-  <span class="lbl">Price</span><div class="dd"><button type="button" class="ddb" id="ddb"><span id="ddl">Any price</span><span>▾</span></button>
-   <div class="ddp hide" id="ddp"><div class="fl">${PRICES.map((p,i)=>`<button type="button" class="chip pr" data-i="${i}">${p[0]}</button>`).join("")}</div>
+  <span class="lbl">Price</span><div class="dd"><button type="button" class="ddb" id="ddb"><span id="ddl">${F.price!=null?PRICES[F.price][0]:F.max<20000?"Up to "+K(F.max):"Any price"}</span><span>▾</span></button>
+   <div class="ddp hide" id="ddp"><div class="fl">${PRICES.map((p,i)=>`<button type="button" class="chip pr${F.price===i?" on":""}" data-i="${i}">${p[0]}</button>`).join("")}</div>
    <span class="lbl">Max rent: <b id="mx">${K(F.max)}</b></span><input type="range" id="rng" min="500" max="20000" step="250" value="${F.max}">
    <div class="btns" style="margin-top:10px"><button type="button" class="pill pill-ghost sm" id="pclr">Clear</button><button type="button" class="pill pill-green sm" id="pok">Apply</button></div></div></div>
  </form>
- <div id="recwrap">${recMarquee(homeCtx())}</div>
- <section id="listings"><div class="sechead"><h2>All listings</h2><span class="note" id="lcount" style="margin:0"></span></div><p class="note">Verified means a REZ agent visited and checked the property. Free to browse.</p><div id="grid" class="grid"></div></section>
- <section id="goals" class="goals"><div class="sechead"><h2>Why REZ</h2></div><div class="goalgrid">${GOALS.map(g=>`<div class="card goal"><i>${g[0]}</i><b>${esc(g[1])}</b><p>${esc(g[2])}</p></div>`).join("")}</div></section>
- ${pricingHTML()}
- <section id="agents" class="card box agentcta"><div><h2>Become a REZ agent</h2><p class="note">Sign up, then apply as an agent from your account. Once approved you get a REZ ID card, a reflector vest and REZ gear, and you earn for every property you inspect and verify near you. Pay depends on the property's size and how far you travel.</p></div><a class="pill pill-gold" href="#/agent-info">How agents work</a></section>
- <section id="contact" class="card cta"><h2>Need a hand?</h2><p>Listing a home or looking for one — message us on WhatsApp.</p><a class="pill pill-gold" href="${wa("Hi REZ, I'd like to list my property / ask about a rental.")}" target="_blank">Chat on WhatsApp</a><p class="note light">REZ customer service · ${esc(CFG.WHATSAPP_DISPLAY)}</p></section>
- </div>`;
- let i=0;const sl=app.querySelectorAll(".slide"),dt=app.querySelectorAll(".dots i");
- timer=setInterval(()=>{sl[i].classList.remove("on");dt[i].classList.remove("on");i=(i+1)%sl.length;sl[i].classList.add("on");dt[i].classList.add("on");$("#hl").innerHTML=SLIDES[i][1]},4500);
- $("#provChips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const p=b.dataset.p;if(p==="All")F.provinces=[];else F.provinces=F.provinces.includes(p)?F.provinces.filter(x=>x!==p):[...F.provinces,p];F.cities=F.cities.filter(c=>!F.provinces.length||F.provinces.includes(provinceOf(c)));home2()};
- $("#cityChips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const c=b.dataset.c;if(c==="All")F.cities=[];else F.cities=F.cities.includes(c)?F.cities.filter(x=>x!==c):[...F.cities,c];home2()};
+ <section id="listings"><p class="note">Verified means a REZ agent visited and checked the property. Free to browse.</p><div id="grid" class="grid"></div></section></div>`;
+ const redraw=()=>{const y=scrollY;listingsView();scrollTo(0,y)};
+ $("#provChips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const p=b.dataset.p;if(p==="All")F.provinces=[];else F.provinces=F.provinces.includes(p)?F.provinces.filter(x=>x!==p):[...F.provinces,p];F.cities=F.cities.filter(c=>!F.provinces.length||F.provinces.includes(provinceOf(c)));redraw()};
+ $("#cityChips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const c=b.dataset.c;if(c==="All")F.cities=[];else F.cities=F.cities.includes(c)?F.cities.filter(x=>x!==c):[...F.cities,c];redraw()};
  $("#typeT").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const t=b.dataset.t;F.types=F.types.includes(t)?F.types.filter(x=>x!==t):[...F.types,t];b.classList.toggle("on");grid()};
  const p=$("#ddp");$("#ddb").onclick=()=>p.classList.toggle("hide");
  p.querySelectorAll(".pr").forEach(b=>b.onclick=()=>{p.querySelectorAll(".pr").forEach(x=>x.classList.remove("on"));b.classList.add("on");F.price=+b.dataset.i;});
  $("#rng").oninput=e=>{F.max=+e.target.value;$("#mx").textContent=K(F.max)};
- $("#pclr").onclick=()=>{F.price=null;F.max=20000;p.classList.add("hide");home2()};
- $("#pok").onclick=()=>{p.classList.add("hide");grid()};
-  bindBoost($("#pboost"));
+ $("#pclr").onclick=()=>{F.price=null;F.max=20000;redraw()};
+ $("#pok").onclick=()=>{p.classList.add("hide");$("#ddl").textContent=F.price!=null?PRICES[F.price][0]:F.max<20000?"Up to "+K(F.max):"Any price";grid()};
  grid();
- bindPhotoCarousels(app);
- bindMarquee($("#recwrap"));
- bindBoostCalc(app);
+}
+/** v7: plans and boost prices on their own page. */
+function pricingView(){
+ app.innerHTML=`<div class="fade" style="padding-top:16px"><a href="#/" class="note">← Home</a><h1 class="pagetitle">Plans for landlords</h1>${pricingHTML()}
+ <div class="card box"><h3>Ready to list?</h3><p class="note">Create an account, confirm your email, then tap Become a landlord on your account. You pay the first month once REZ approves you.</p><a class="pill pill-green" href="#/account">Go to my account</a></div></div>`;
+ bindBoost($("#pboost"));bindBoostCalc(app);
+}
+/** v7: contact on its own page. */
+function contactView(){
+ app.innerHTML=`<div class="fade" style="padding-top:16px;max-width:640px;margin:0 auto"><a href="#/" class="note">← Home</a><h1 class="pagetitle">Contact REZ</h1>
+ <section id="contact" class="card cta"><h2>Need a hand?</h2><p>Listing a home or looking for one — message us on WhatsApp.</p><a class="pill pill-gold" href="${wa("Hi REZ, I'd like to list my property / ask about a rental.")}" target="_blank" rel="noopener">Chat on WhatsApp</a><p class="note light">REZ customer service · ${esc(CFG.WHATSAPP_DISPLAY)}</p></section></div>`;
 }
 /** v7: recommended homes as a moving strip. Featured (boosted) homes come first. */
 function recMarquee(c){
@@ -185,7 +208,7 @@ function boostSheet(l){const allowDisc=!!CFG.BOOST_DISCOUNT_ENABLED;const band=a
  $("#cx").onclick=closeSheet;
  $("#bwgo").onclick=()=>{const w=gw(),x=q(w),d=on&&offer&&x.total<x.was?{offerId:offer.id,pct:offer.pct,was:x.was,floorApplied:x.floorApplied}:null;
   payFlow({purpose:"boost",amount:x.total,weeks:w,listingId:l.id,discount:d,label:`Boost ${w} week${w>1?"s":""}: ${l.title}${d?` (${d.pct}% discount offer)`:""}`,onDone:rerender})}}
-function home2(){const y=scrollY;clearMaps();home();scrollTo(0,y)}
+function home2(){const y=scrollY;clearMaps();listingsView();scrollTo(0,y)}
 function grid(){
  let list=DB.publicListings();
  if(F.provinces.length)list=list.filter(l=>F.provinces.includes(provinceOf(l.city)));
@@ -522,8 +545,8 @@ function authView(mode){
   <p class="note">Each property is verified once a year for ${K(CFG.VERIFICATION_FEE)}. Verified listings carry the <span class="tag v vb" style="position:static;display:inline-block">Verified</span> badge.</p>
  </section>
  <div class="authcard card box"><div class="seg" id="mode"><button class="${mode==="in"?"on":""}" data-m="in">Sign in</button><button class="${mode==="up"?"on":""}" data-m="up">Create account</button></div>
- <button class="pill gbtn" id="g" style="margin-top:14px"><b style="color:#4285F4">G</b>&nbsp; Continue with Google</button>
- <button class="pill abtn" id="ap"><span aria-hidden="true"></span>&nbsp; Continue with Apple (iCloud)</button>
+ <button class="pill gbtn" id="g" style="margin-top:14px"><svg class="pmark" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span>Continue with Google</span></button>
+ <button class="pill abtn" id="ap"><svg class="pmark" viewBox="0 0 814 1000" width="17" height="20" fill="currentColor" aria-hidden="true"><path d="M788.1 340.9c-5.8 4.5-108.2 62.2-108.2 190.5 0 148.4 130.3 200.9 134.2 202.2-.6 3.2-20.7 71.9-68.7 141.9-42.8 61.6-87.5 123.1-155.5 123.1s-85.5-39.5-164-39.5c-76.5 0-103.7 40.8-165.9 40.8s-105.6-57-155.5-127C46.7 790.7 0 663 0 541.8c0-194.4 126.4-297.5 250.8-297.5 66.1 0 121.2 43.4 162.7 43.4 39.5 0 101.1-46 176.3-46 28.5 0 130.9 2.6 198.3 99.2zm-234-181.5c31.1-36.9 53.1-88.1 53.1-139.3 0-7.1-.6-14.3-1.9-20.1-50.6 1.9-110.8 33.7-147.1 75.8-28.5 32.4-55.1 83.6-55.1 135.5 0 7.8 1.3 15.6 1.9 18.1 3.2.6 8.4 1.3 13.6 1.3 45.4 0 102.5-30.4 135.5-71.3z"/></svg><span>Continue with Apple (iCloud)</span></button>
  <p class="note" style="text-align:center;margin:4px 0">or use your email</p>
  <form class="f" id="auth">${mode==="up"?`<input name="name" required placeholder="Full name"><input name="phone" placeholder="Phone / WhatsApp (optional)">`:""}
  <input name="email" type="email" required placeholder="Email"><input name="password" type="password" required minlength="6" placeholder="Password (min 6)">
@@ -572,7 +595,9 @@ function landlord(){const u=DB.user();
  ${pricingHTML()}</div>`;
  app.querySelectorAll("[data-up]").forEach(b=>b.onclick=()=>{const np=CFG.PLANS.find(p=>p.id===b.dataset.up);DB.updateUser({plan:np.id});payFlow({purpose:"subscription",amount:np.price,label:`${np.name} plan, 1 month`,planId:np.id,onDone:rerender})});
  if(!mine.length)$("#addbox").classList.remove("hide");
- $("#addbtn").onclick=()=>{$("#addbox").classList.remove("hide");$("#addbox").scrollIntoView({behavior:"smooth"});setTimeout(()=>maps.forEach(m=>m.invalidateSize()),300)};
+ $("#addbtn").onclick=()=>{const panel=$("#addbox").parentElement;[...panel.children].forEach(c=>{if(c.id!=="addbox"){c.dataset.wasHidden=c.classList.contains("hide")?"1":"";c.classList.add("hide")}});$("#addbox").classList.remove("hide");
+  if(!$("#addback")){$("#addbox").insertAdjacentHTML("afterbegin",`<button type="button" class="role-quiet" id="addback">← Back to my listings</button>`);$("#addback").onclick=()=>rerender()}
+  window.scrollTo(0,0);setTimeout(()=>maps.forEach(m=>m.invalidateSize()),300)};
  $("#plan").onclick=e=>{const b=e.target.closest("button");if(!b)return;DB.updateUser({plan:b.dataset.p});toast("Plan set to "+b.textContent+" (applies from your next payment)");rerender()};
  $("#paysub").onclick=()=>payFlow({purpose:"subscription",amount:pl.price,label:`${pl.name} plan, 1 month`,planId:pl.id,onDone:rerender});
  bindListingForm(u);
@@ -947,8 +972,9 @@ setupWhatsAppFloatBehaviour();
 function route(keep){if(keep!==true)closeSheet();const {path,r,id}=hashParts();
  if(r==="landlord"){location.hash="#/account?role=landlord";return}
  if(r==="agent"){location.hash="#/account?role=agent";return}
- if(path==="search"||path==="listings"||path==="pricing"||path==="contact"||path==="agents"){if(!$("#car")){clearMaps();home()}document.getElementById(path==="search"?"search":path)?.scrollIntoView();return}
- clearMaps();if(keep!==true)scrollTo(0,0);({"":home,map:mapView,saved:savedView,account,admin,inbox,"agent-info":agentInfoPage,cert:()=>certView(id),l:()=>detail(id)}[r]||home)();
+ if(r==="search"){location.hash="#/listings";return}
+ if(r==="agents"){location.hash="#/agent-info";return}
+ clearMaps();if(keep!==true)scrollTo(0,0);({"":home,listings:listingsView,pricing:pricingView,contact:contactView,map:mapView,saved:savedView,account,admin,inbox,"agent-info":agentInfoPage,cert:()=>certView(id),l:()=>detail(id)}[r]||home)();
  document.querySelectorAll(".bnav a,.dnav a").forEach(a=>{const key=(a.getAttribute("href")||"").replace(/^#\/?/,"").split("?")[0].split("/")[0];a.classList.toggle("on",key===r)});
  const u=DB.user(),pb=$("#pbtn");if(pb){pb.textContent=u?(u.name||"?")[0].toUpperCase():"☺";pb.href=!u?"#/account":isStaff(u)?"#/admin":"#/account"+(u.lastRole?`?role=${u.lastRole}`:"");pb.title=u?"My profile":"Sign in"}
  route2();

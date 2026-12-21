@@ -421,3 +421,24 @@ body{overflow-x:clip}
 .planpick:hover{border-color:var(--g)}.planpick span{font-weight:800;color:var(--g)}.planpick small{grid-column:1/-1;color:var(--mut)}
 /* Admin and agent screens on small screens */
 @media(max-width:599px){.tabs{margin:0 calc(-1*var(--gut));padding:0 var(--gut) 6px}.tabs button{min-height:44px}.facts{flex-wrap:wrap}.mstats{flex-wrap:wrap}}
+/* v7: sign-in buttons with the official Google and Apple marks */
+.gbtn,.abtn{gap:10px}
+.gbtn{background:#fff;color:#1f1f1f;border:1px solid #747775;font-weight:600}
+.gbtn:hover{background:#f8faf9}
+.pmark{flex:none;display:block}
+/* v7: separate pages */
+.pagetitle{font-size:28px;margin:8px 0 12px}
+.mhero-cta{margin-top:12px;width:100%}
+#provquick .chips{flex-wrap:wrap}
+.homecards{display:grid;gap:14px}.homecards .card{padding:20px}.homecards h2{font-size:22px;margin:0 0 4px}
+@media(min-width:760px){.homecards{grid-template-columns:repeat(3,minmax(0,1fr))}.pagetitle{font-size:40px}}
+@media(max-width:759px){
+  #provquick .chips{flex-wrap:nowrap;overflow-x:auto}
+  .home-stack>.mhero{order:1}
+  .home-stack>#provquick{order:2}
+  .home-stack>#recwrap{order:3}
+  .home-stack>#latest{order:4}
+  .home-stack>#goals{order:5}
+  .home-stack>#homecards{order:6}
+  .listpage .home-search{margin-bottom:14px}
+}
