@@ -11,7 +11,7 @@ const CITIES=Object.values(PROVINCES).flat();
 const provinceOf=c=>Object.keys(PROVINCES).find(p=>PROVINCES[p].includes(c))||"";
 const CITYLL={Lusaka:[-15.4167,28.2833],Ndola:[-12.96,28.64],Kitwe:[-12.81,28.21],Kabwe:[-14.44,28.45],Livingstone:[-17.85,25.86],Chingola:[-12.53,27.85],Kasama:[-10.21,31.18],Choma:[-16.81,26.98],Chipata:[-13.63,32.65],Mongu:[-15.25,23.13],Solwezi:[-12.17,26.39],Mansa:[-11.2,28.89],Chinsali:[-10.55,32.07]};
 // v7: REZ's three goals, from the launch proposal. Shown on the sign-in page and the home page.
-const GOALS=[["🏠","Vacant homes, easy to find","Every empty room, house, shop and plot across Zambia in one place, free to browse."],["🔑","Landlords stay occupied","Landlords reach serious tenants fast and fill their properties sooner."],["🦺","Earn by verifying","Approved REZ agents earn money inspecting and verifying properties near them."]];
+const GOALS=[["Vacant homes, easy to find","Every empty room, house, shop and plot across Zambia in one place, free to browse.","#/","Browse homes"],["Landlords stay occupied","Landlords reach serious tenants fast and fill their properties sooner.","#/pricing","See plans for landlords"],["Earn by verifying","Approved REZ agents inspect and verify properties near them and earn points toward their pay.","#/agent-info","How agents work"]];
 const PRICES=[["Under K1,000",0,999],["K1,000–2,000",1000,2000],["K2,000–5,000",2000,5000],["K5,000+",5000,1e9]];
 const SLIDES=[["img/p3.jpg","Find your next <span>home</span>, fast."],["img/p8.jpg","Rooms for <span>students</span>, close to campus."],["img/p6.jpg","Family homes in <span>7 cities</span>."],["img/p2.jpg","Every listing <span>inspected</span> by REZ."]];
 const VSTEPS=[["draft","Draft"],["awaiting_payment","Awaiting verification payment"],["inspection_scheduled","Inspection scheduled"],["verified","Verified"]];
@@ -87,34 +87,28 @@ const recHTML=(title,why,list)=>list.length?`<section id="recs"><div class="sech
 // v7: each button opens its own page (Home, All homes, Pricing, Contact) instead of scrolling within one long page.
 function home(){
  const q=hashParts().params,qp=q.get("province");
- if(qp&&PROVINCES[qp]){F.provinces=[qp];F.cities=F.cities.filter(c=>provinceOf(c)===qp);history.replaceState(null,"","#/")}
+ if(qp&&PROVINCES[qp]){F.provinces=[qp];F.cities=F.cities.filter(c=>provinceOf(c)===qp);history.replaceState(history.state,"","#/")}
  app.innerHTML=`<div class="home-stack fade">
- <section class="mhero" aria-label="Browse homes">
-  <h1>Homes for rent across Zambia</h1>
-  <p class="lead">Boarding houses, rooms, family homes and shops in all ten provinces. Free to browse.</p>
+ <section class="mhero" aria-label="Find a home">
+  <h1>Find a home to rent in Zambia</h1>
+  <p class="lead">Rooms, boarding houses, family homes and shops in all ten provinces. Rent, deposit and what the landlord asks for are on every listing.</p>
  </section>
- <section class="carousel" id="car">${SLIDES.map((s,i)=>`<div class="slide${i?"":" on"}" style="background-image:url('${s[0]}')"></div>`).join("")}
- <div class="ovl"><p class="eyebrow">Rentals · Boarding houses · Shops · Zambia</p><h1 id="hl">${SLIDES[0][1]}</h1><p class="lead">Student rooms, family homes and shops. Deposit, upfront months and requirements shown before you visit.</p></div>
- <div class="dots">${SLIDES.map((_,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div></section>
  <section id="homesearch" aria-label="Search homes">${searchBar(false)}</section>
- <section id="provquick" aria-label="Browse by province"><div class="chips">${Object.keys(PROVINCES).map(p=>`<button type="button" class="chip${F.provinces[0]===p?" on":""}" data-prov="${esc(p)}">${p}</button>`).join("")}</div></section>
+ <section id="provquick" aria-label="Province"><div class="chips">${Object.keys(PROVINCES).map(p=>`<button type="button" class="chip${F.provinces[0]===p?" on":""}" data-prov="${esc(p)}">${p}</button>`).join("")}</div></section>
  <div id="recwrap">${recMarquee(homeCtx())}</div>
- <section id="listings"><div class="sechead"><h2>All homes</h2><span class="note" id="lcount" style="margin:0"></span></div><p class="note" style="margin:0 0 12px">Verified means a REZ agent visited and checked the property.</p><div id="grid" class="grid"></div></section>
- <section id="goals" class="goals"><div class="sechead"><h2>Why REZ</h2></div><div class="goalgrid">${GOALS.map(g=>`<div class="card goal"><i>${g[0]}</i><b>${esc(g[1])}</b><p>${esc(g[2])}</p></div>`).join("")}</div></section>
- <section id="homecards" class="homecards">
-  <div class="card box"><h2>List your property</h2><p class="note">Plans from ${K(CFG.PLANS[0].price)} a month. Tenants search free.</p><a class="pill pill-gold" href="#/pricing">See plans and prices</a></div>
-  <div class="card box"><h2>Become a REZ agent</h2><p class="note">Inspect and verify properties near you and earn points toward your pay.</p><a class="pill pill-gold" href="#/agent-info">How agents work</a></div>
-  <div class="card box"><h2>Need a hand?</h2><p class="note">Talk to REZ customer service on WhatsApp.</p><a class="pill pill-green" href="#/contact">Contact REZ</a></div>
+ <section id="listings"><div class="sechead"><h2>All homes</h2><span class="count" id="lcount"></span></div><div id="grid" class="grid"></div></section>
+ <section id="howrez" class="howrez"><h2>How REZ works</h2>
+  <ul class="howlist">${GOALS.map(g=>`<li><div><h3>${esc(g[0])}</h3><p>${esc(g[1])}</p></div><a class="textlink" href="${g[2]}">${esc(g[3])}</a></li>`).join("")}
+  <li><div><h3>Need a hand?</h3><p>REZ customer service answers on WhatsApp.</p></div><a class="textlink" href="#/contact">Contact REZ</a></li></ul>
  </section>
  </div>`;
- let i=0;const sl=app.querySelectorAll(".slide"),dt=app.querySelectorAll(".dots i");
- timer=setInterval(()=>{sl[i].classList.remove("on");dt[i].classList.remove("on");i=(i+1)%sl.length;sl[i].classList.add("on");dt[i].classList.add("on");$("#hl").innerHTML=SLIDES[i][1]},4500);
  bindPhotoCarousels(app);
  bindMarquee($("#recwrap"));
  const pq=$("#provquick");pq.onclick=e=>{const b=e.target.closest("[data-prov]");if(!b)return;const p=b.dataset.prov,off=F.provinces[0]===p;F.provinces=off?[]:[p];F.cities=[];
   pq.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",!off&&c.dataset.prov===p));$("#sProv").value=off?"":p;$("#sProv").onchange()};
  bindSearchBar(()=>{grid();const pr=F.provinces[0];pq.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c.dataset.prov===pr))});
  grid();
+ const hl=app.querySelector('#howrez a[href="#/"]');if(hl)hl.onclick=e=>{e.preventDefault();$("#homesearch").scrollIntoView({behavior:"smooth"})};
 }
 /** v7: compact search: province, town, type, price range on the left and a max-budget slider on the right. */
 function searchBar(withButton){const prov=F.provinces[0]||"",towns=prov?PROVINCES[prov]:CITIES;
@@ -337,13 +331,12 @@ function detail(id){
  // carousels bound after HTML set
  const meets=(u?.meets||{})[id]||[],saved=u?.saved?.includes(id);
  const prov=provinceOf(l.city),lr=DB.listingRating(l.id),pt=DB.pastTenants(l.id),inc=DB.incidents(l.id,{confirmedOnly:true}),revs=DB.reviews(l.id);
- app.innerHTML=`<div class="detail fade"><a href="#/" class="note">← All homes</a>${l.status!=="active"?`<div class="status-banner" style="margin:8px 0">Not public yet: ${esc(SLABEL[l.status])}. Only you and REZ staff can see this.</div>`:""}
+ app.innerHTML=`<div class="detail fade"><a href="#/" class="backlink" data-back>← Back</a>${l.status!=="active"?`<div class="status-banner" style="margin:8px 0">Not public yet: ${esc(SLABEL[l.status])}. Only you and REZ staff can see this.</div>`:""}
  <div class="dtop">
   <div class="detail-hero">${photoCarousel(l.photos,{hero:true})}${tags(l)}</div>
   <aside class="dsum card box">
-   <p class="city" style="margin:0">${esc(l.city)}${prov?`, ${esc(prov)} Province`:""} · ${TYPES[l.type]||""}</p>
    <h1 class="dtitle">${esc(l.title)}</h1>
-   <p class="note" style="margin:0">${esc(l.address)}</p>
+   <p class="dplace">${esc(TYPES[l.type]||"")} · ${esc(l.address||l.city)}${prov?`, ${esc(prov)} Province`:""}</p>
    <p class="drate">${stars(lr.avg,lr.count)}</p>
    <div class="kv"><div><small>Monthly rent</small><b>${K(l.rent)}</b></div><div><small>Security deposit</small><b>${+l.deposit?K(l.deposit):"None"}</b></div><div><small>Upfront</small><b>${+l.upfront?l.upfront+" month"+(+l.upfront===1?"":"s"):"None"}</b></div><div><small>Yard / plot</small><b style="font-size:15px">${esc(l.yard||"—")}</b></div></div>
    <p class="movein">${(()=>{const m=Math.max(1,+l.upfront||0),dp=+l.deposit||0;return`Move-in cost: ${K(l.rent*m)} rent${m>1?` (${m} months)`:""}${dp?` + ${K(dp)} deposit`:""} = <b>${K(l.rent*m+dp)}</b>`})()}</p>
@@ -365,7 +358,7 @@ function detail(id){
    ${revs.length?`<div class="revs">${revs.slice(0,5).map(r=>`<div class="rev"><div class="rev-h"><b>${esc(r.tenantName||"Tenant")}</b><span class="note" style="margin:0">${r.livedFrom?esc(r.livedFrom)+(r.livedTo?" to "+esc(r.livedTo):" to now"):D(r.created)}</span></div><p style="margin:4px 0 0"><span class="st-on">${"★".repeat(r.homeStars)}</span><span class="st-off">${"★".repeat(5-r.homeStars)}</span> home · <span class="st-on">${"★".repeat(r.landlordStars)}</span><span class="st-off">${"★".repeat(5-r.landlordStars)}</span> landlord</p>${r.comment?`<p class="note" style="margin:4px 0 0">“${esc(r.comment)}”</p>`:""}${r.reply?`<p class="rezreply"><b>REZ replied:</b> ${esc(r.reply)}</p>`:""}</div>`).join("")}</div>`:`<p class="note" style="margin:10px 0 0">Only tenants the landlord accepted through REZ can rate this home, so every rating comes from someone who lived here.</p>`}
    <div class="btns" style="margin-top:12px">${DB.canReview(l.id)?`<button class="pill pill-green sm" id="rate">Rate this home</button>`:""}${u?`<button class="pill pill-ghost sm" id="increp">Report a safety problem</button>`:""}</div></div>
   <div class="card box"><h3>Amenities</h3><div class="fl">${(l.amenities||[]).map(a=>`<span class="chip">${esc(a)}</span>`).join("")||"<p class='note'>Not listed.</p>"}</div></div>
-  <div class="card box dloc"><h3>Location</h3><div class="mini" id="mini"></div><button class="pill pill-gold" style="width:100%;margin-top:12px" id="dir">Directions</button><a class="pill pill-ghost" style="width:100%;margin-top:8px" id="sv3d" target="_blank" rel="noopener" href="${sv3d(l)}">🧭 View in 3D / Street View</a><p class="note" style="margin:6px 0 0;font-size:12px">Street View coverage varies in Zambia. No imagery? <a href="${sat3d(l)}" target="_blank" rel="noopener" id="sat3d" style="color:var(--g);font-weight:700">Open 3D satellite view</a>.</p></div>
+  <div class="card box dloc"><h3>Location</h3><div class="mini" id="mini"></div><button class="pill pill-gold" style="width:100%;margin-top:12px" id="dir">Directions</button><a class="pill pill-ghost" style="width:100%;margin-top:8px" id="sv3d" target="_blank" rel="noopener" href="${sv3d(l)}">View in 3D or Street View</a><p class="note" style="margin:6px 0 0;font-size:12px">Street View coverage varies in Zambia. No imagery? <a href="${sat3d(l)}" target="_blank" rel="noopener" id="sat3d" style="color:var(--g);font-weight:700">Open 3D satellite view</a>.</p></div>
  </div>
  ${recHTML("Similar homes","Same town, type or price range",recommend({cities:[l.city],types:[l.type],rent:l.rent},4,l.id))}</div>`;
  const m=mkMap("mini",[l.lat,l.lng],15,true);L.marker([l.lat,l.lng]).addTo(m);
@@ -393,7 +386,7 @@ const segBind=(id,cb)=>{const r=$("#"+id);r.onclick=e=>{const b=e.target.closest
 const hhText=a=>a.household==="family"?`Family · ${a.adults||1} adult${(a.adults||1)>1?"s":""}${+a.children?`, ${a.children} child${+a.children>1?"ren":""}`:""}`:a.household==="couple"?"Couple · 2 adults":a.household==="single"?"Single · 1 adult":`${a.people||1} people`;
 function applySheet(l){const u=DB.user(),meets=(u.meets||{})[l.id]||[],pf=u.profile||{};let occ=pf.occupation||"student",hh=pf.household||"single",seen="";
  const own=!l.sample&&DB.userById(l.owner);
- modal(`<p class="eyebrow" style="margin:0">Tenant application</p><h3 style="margin:0">Apply to be a tenant of ${esc(l.title)}</h3>
+ modal(`<h3 style="margin:0">Apply to be a tenant of ${esc(l.title)}</h3>
  <p class="note" style="margin:0">${esc(l.city)} · ${K(l.rent)}/month · move-in cost ${K(l.rent*l.upfront+(+l.deposit))}${own?` · landlord ${esc(own.name)}`:""}. The landlord sees what you fill in here.</p>
  <form class="f" id="af">
  ${(l.criteria||[]).length?`<div class="reqbox"><span class="lbl" style="margin-top:0">The landlord asks for</span>${l.criteria.map((c,i)=>`<label class="ck"><input type="checkbox" name="meet" value="${i}" ${meets.includes(i)?"checked":""}> I have: ${esc(c)}</label>`).join("")}</div>`:""}<input name="name" required placeholder="Full name" value="${esc(u.name)}"><input name="phone" required placeholder="Phone / WhatsApp (e.g. 097...)" value="${esc(u.phone||"")}">
@@ -428,9 +421,9 @@ const avatar=(u,size=48)=>u&&u.photo?`<img class="avatar" src="${esc(u.photo)}" 
 const initials=n=>String(n||"?").split(/\s+/).map(x=>x[0]).slice(0,2).join("").toUpperCase();
 function applicantCard(a){const pct=a.criteriaTotal?Math.round(100*a.meets.length/a.criteriaTotal):100;
  const tu=DB.userById(a.tenant);return`<div class="appcard" data-app="${a.id}"><div class="ach">${tu?`<a href="#/u/${esc(tu.id)}">${avatar(tu,44)}</a>`:`<div class="av">${esc(initials(a.name))}</div>`}<div style="flex:1;min-width:0"><b>${tu?`<a href="#/u/${esc(tu.id)}">${esc(a.name)}</a>`:esc(a.name)}</b><small class="note" style="display:block;margin:0">${esc(a.listingTitle)} · applied ${D(a.created)}</small></div><span class="st ${a.status==="Submitted"?"warn":a.status==="Declined"?"bad":""}">${esc(a.status==="Submitted"?"New":a.status)}</span></div>
- <div class="facts"><span title="Occupation">${a.occupation==="student"?"🎓":a.occupation==="employed"?"💼":a.occupation==="self"?"🏪":"👤"} ${esc(OCCL[a.occupation]||"Not given")}${a.institution?` · ${esc(a.institution)}`:""}</span>
-  <span title="Coming from">📍 From ${esc(a.fromTown||"not given")}</span><span title="Household">${a.household==="family"?"👪":a.household==="couple"?"👫":"🧍"} ${esc(hhText(a))}</span>
-  <span class="${a.seen==="yes"?"seen":"view"}">${a.seen==="yes"?"✓ Already seen the property":a.seen==="no"?"🗓 Wants to view it first":"Viewing: not stated"}</span><span>📅 Move-in ${esc(a.moveIn||"—")}</span><span>📞 ${esc(a.phone)}</span></div>
+ <div class="facts"><span title="Occupation">${esc(OCCL[a.occupation]||"Not given")}${a.institution?` · ${esc(a.institution)}`:""}</span>
+  <span title="Coming from">From ${esc(a.fromTown||"not given")}</span><span title="Household">${esc(hhText(a))}</span>
+  <span class="${a.seen==="yes"?"seen":"view"}">${a.seen==="yes"?"✓ Already seen the property":a.seen==="no"?"Wants to view it first":"Viewing: not stated"}</span><span>Move-in ${esc(a.moveIn||"—")}</span><span>Phone ${esc(a.phone)}</span></div>
  <div class="crit"><div class="sechead"><small>Meets ${a.meets.length} of ${a.criteriaTotal} criteria</small><small>${pct}%</small></div><div class="bar"><i style="width:${pct}%"></i></div>${a.meets.length?`<small class="note" style="margin:4px 0 0;display:block">${esc(a.meets.join(" · "))}</small>`:""}</div>
  ${a.msg?`<p class="amsg">“${esc(a.msg)}”</p>`:""}
  ${a.status==="Accepted"?`<p class="note" style="margin:6px 0 0">${a.viewingAt?`Viewing invite sent for <b>${esc(new Date(a.viewingAt).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}))}</b>`:"Told to confirm and pay to secure it (first come, first served)"} · <a href="#" data-prev="${a.id}" style="color:var(--g);font-weight:700">See messages</a></p>`:""}
@@ -452,7 +445,7 @@ function msgPreviewSheet(n,a,done){const data=n.data,key=n.key;let ch="in_app";
 function mapView(){
  app.innerHTML=`<div class="fade"><div class="sechead" style="margin-top:20px"><h2>Map</h2></div><div class="mapbig" id="bigmap"></div></div>`;
  const m=mkMap("bigmap",[-13.9,28.0],6,true),ls=DB.publicListings();
- ls.forEach(l=>L.marker([l.lat,l.lng]).addTo(m).bindPopup(`<b>${esc(l.title)}</b><br>${K(l.rent)}/month · ${esc(l.city)}<br><a href="#/l/${l.id}">View</a> · <a href="#" class="pdir" data-id="${l.id}">Directions</a><br><a href="${sv3d(l)}" target="_blank" rel="noopener" class="p3d">🧭 3D / Street View</a> · <a href="${sat3d(l)}" target="_blank" rel="noopener">Satellite</a><br><small style="color:#6B7A72">Street View coverage varies</small>`));
+ ls.forEach(l=>L.marker([l.lat,l.lng]).addTo(m).bindPopup(`<b>${esc(l.title)}</b><br>${K(l.rent)}/month · ${esc(l.city)}<br><a href="#/l/${l.id}">View</a> · <a href="#" class="pdir" data-id="${l.id}">Directions</a><br><a href="${sv3d(l)}" target="_blank" rel="noopener" class="p3d">3D or Street View</a> · <a href="${sat3d(l)}" target="_blank" rel="noopener">Satellite</a><br><small style="color:#6B7A72">Street View coverage varies</small>`));
  m.on("popupopen",e=>{const a=e.popup.getElement().querySelector(".pdir");if(a)a.onclick=ev=>{ev.preventDefault();dirSheet(DB.listing(a.dataset.id))}});
 }
 
@@ -500,7 +493,7 @@ function account(){const u=DB.user();if(!u)return authView("in");
  if(!DB.isVerified(u))return verifyView();
  const {held,role}=resolveAccountRole(u),ap=hashParts().params.get("apply");
  const desired="#/account?role="+role;
- if(location.hash!==desired)history.replaceState(null,"",desired);
+ if(location.hash!==desired)history.replaceState(history.state,"",desired);
  if(u.lastRole!==role)DB.updateUser({lastRole:role});
  const lines=[];
  if(!accountRoleHeld(u,"landlord")){
@@ -523,7 +516,7 @@ function account(){const u=DB.user();if(!u)return authView("in");
  const toggle=held.length>1?`<nav class="role-toggle${held.length===3?" is-three":""}" aria-label="Account role">${held.map((k,i)=>`${i?`<span class="role-dot" aria-hidden="true">·</span>`:""}<button type="button" class="role-word${k===role?" on":""}" data-role="${k}"${k===role?` aria-current="page"`:""}>${ACCT_LABEL[k]}</button>`).join("")}</nav>`:"";
  const town=u.town||(u.agent&&u.agent.baseCity)||"";
  app.innerHTML=`<div class="fade acct" style="padding-top:20px">
- <section class="card prohead">${avatar(u,72)}<div class="prohead-t"><p class="eyebrow" style="margin:0">My account</p><h1>${esc(u.name||"Hi there")}</h1><p class="note" style="margin:0">${esc(u.email)}${town?` · ${esc(town)}, ${esc(provinceOf(town))}`:""}</p></div>
+ <section class="card prohead">${avatar(u,72)}<div class="prohead-t"><h1>${esc(u.name||"Hi there")}</h1><p class="note" style="margin:0">${esc(u.email)}${town?` · ${esc(town)}, ${esc(provinceOf(town))}`:""}</p></div>
  <div class="prohead-b"><a class="pill pill-ghost sm" href="#/details">Your details</a><a class="pill pill-ghost sm" href="#/profile">Edit profile</a><button type="button" class="pill pill-ghost sm" id="chpw">Change password</button><a class="pill pill-ghost sm" href="#/u/${esc(u.id)}">View public profile</a><button type="button" class="pill pill-ghost sm logout" id="so">Log out</button></div></section>
  ${(m=>m.length?`<div class="card box kycnag"><b>Finish your details</b><p class="note" style="margin:4px 0 8px">REZ needs these before you apply for a home or become a landlord or agent. Still missing: ${esc(m.join(", "))}.</p><a class="pill pill-green sm" href="#/details">Add my details</a></div>`:"")(DB.kycMissing(u,role))}
  ${lines.length?`<div class="role-status">${lines.map(t=>typeof t==="string"?`<p class="role-pending">${esc(t)}</p>`:`<div class="card box role-pay"><p style="margin:0">${esc(t.t)}</p><button type="button" class="pill pill-green sm" data-paykind="${t.pay}">${t.pay==="landlord"?"Choose plan and pay":"Pay agent kit fee"}</button></div>`).join("")}</div>`:""}
@@ -642,12 +635,12 @@ function authView(mode){
  <p class="note" style="margin:6px 0 0">${mode==="up"?"We'll ask you to confirm your email before you apply, save or list. ":""}New accounts start as tenants. Apply to become a landlord or agent from your account.</p>
  </div>
  <section class="about-rez about-head">
-  <p class="eyebrow">Real Estate Zambia</p>
+  
   <h1>Find a home. Fill your property. Earn by verifying.</h1>
   <p class="lead">REZ Homes lists rooms, boarding houses, family homes, shops and land across all ten provinces of Zambia. Browsing is free.</p>
  </section>
  <section class="about-more">
-  <div class="goalgrid">${GOALS.map(g=>`<div class="goal"><i>${g[0]}</i><b>${esc(g[1])}</b><p>${esc(g[2])}</p></div>`).join("")}</div>
+  <ul class="howlist">${GOALS.map(g=>`<li><div><h3>${esc(g[0])}</h3><p>${esc(g[1])}</p></div></li>`).join("")}</ul>
   <h3>One account, three ways to use it</h3>
   <div class="rolecards">
    <div><b>Tenant</b><p>Everyone starts here. Browse, save homes and apply to landlords.</p></div>
@@ -726,7 +719,7 @@ const CARE=[["🧹","Keep it clean and fresh","First impressions count. Sweep, a
  ["🔧","Fix small things early","A dripping tap, a broken lock or a loose socket puts tenants off and grows into a big bill. Check water, power, locks and the roof every few months."],
  ["🤝","Be clear about money","Put the rent, deposit and upfront months in your listing and stick to them. Give receipts. Clear terms build trust and bring referrals."],
  ["📅","Plan ahead for move-outs","When a tenant gives notice, tap \"Tenant leaving soon\" so new tenants can apply before the room goes empty."]];
-const careHTML=()=>`<div class="card box"><h3>Property care tips from REZ</h3><p class="note" style="margin-top:0">A well-kept home earns more and fills faster. Here's what works for landlords across Zambia.</p><div class="care">${CARE.map(c=>`<div><i>${c[0]}</i><b>${esc(c[1])}</b><p>${esc(c[2])}</p></div>`).join("")}</div></div>`;
+const careHTML=()=>`<div class="card box"><h3>Property care tips from REZ</h3><p class="note" style="margin-top:0">A well-kept home earns more and fills faster. Here's what works for landlords across Zambia.</p><ul class="howlist">${CARE.map(c=>`<li><div><h3>${esc(c[1])}</h3><p>${esc(c[2])}</p></div></li>`).join("")}</ul></div>`;
 const rerender=()=>{const y=scrollY;clearMaps();route(true);scrollTo(0,y)};
 /** Builds the action buttons for one landlord listing row. */
 function actionsFor(l,sub){const b=(a,t,c="pill-ghost")=>`<button class="pill ${c} sm" data-act="${a}">${t}</button>`;const renewB=l=>l.vexpired&&!l.renewalPaid?b("renew",`Renew verification ${K(CFG.VERIFICATION_FEE)}/yr`,"pill-green"):"";
@@ -829,7 +822,7 @@ function admin(){const u=DB.user();
  if(ATAB==="agents")body=`<p class="note">Estate agents and property people applying to inspect for REZ. Check their experience and documents (and their NRC/ID in person), then approve to issue a <b>REZ Certified Inspector</b> certificate, or reject with a reason. Licence numbers are self-declared until we verify them in person.</p>`+(agents.slice().sort((x,y)=>(y.agent.status==="pending")-(x.agent.status==="pending")).map(a=>{const g=a.agent,cm=DB.commissions(a.id),c=DB.certFor(a.id),cs=DB.certStatus(c),docs=g.docs||[];
   const stl={pending:"Pending review",approved:cs==="valid"?"Approved · certified":"Approved · certificate "+cs,rejected:"Rejected · waiting for resubmission",suspended:"Suspended"}[g.status]||g.status;
   return`<div class="ml insp" data-ag="${a.id}"><div class="av" style="width:56px;height:56px;flex:none">${esc(initials(a.name))}</div><div class="mlb"><div class="sechead"><b>${esc(a.name)}</b><span class="st ${g.status==="approved"&&cs==="valid"?"":g.status==="pending"?"warn":"bad"}">${esc(stl)}</span></div><small class="note">${esc(a.phone||"")} · ${esc(g.email||a.email)} · base ${esc(g.baseCity)} · covers ${esc((g.areas||[]).join(", "))}${g.areaText?` (${esc(g.areaText)})`:""} · ${esc((g.availability||[]).join(", ")||"availability not set")} · NRC/ID ${g.nrc?"given (check in person)":"not given"} · agreement ${esc(g.agreementVersion||"")} ticked ${D(g.agreementAt)}${g.submittedAt?` · applied ${D(g.submittedAt)}`:""}</small>
-  <div class="facts"><span>🏠 ${g.experienceYears!=null?esc(g.experienceYears)+" yr"+(+g.experienceYears===1?"":"s")+" property experience":"Experience not given"}</span><span>🪪 ${g.licenceType&&g.licenceType!=="none"?`${esc(LICL[g.licenceType]||g.licenceType)} licence ${esc(g.licenceNo||"(no number)")} · self-declared, not checked`:"No licence declared"}</span><span>📎 ${docs.length} document${docs.length===1?"":"s"}</span></div>
+  <div class="facts"><span>${g.experienceYears!=null?esc(g.experienceYears)+" yr"+(+g.experienceYears===1?"":"s")+" property experience":"Experience not given"}</span><span>${g.licenceType&&g.licenceType!=="none"?`${esc(LICL[g.licenceType]||g.licenceType)} licence ${esc(g.licenceNo||"(no number)")} · self-declared, not checked`:"No licence declared"}</span><span>${docs.length} document${docs.length===1?"":"s"}</span></div>
   ${g.experience?`<p class="amsg">“${esc(g.experience)}”</p>`:""}${docList(docs)}
   ${g.status==="rejected"&&g.reviewNote?`<p class="note" style="margin:6px 0;color:#a33">Rejected by ${esc(g.reviewedBy||"REZ")}: ${esc(g.reviewNote)}</p>`:""}${c?`<p class="note" style="margin:6px 0">Certificate <b>${esc(c.no)}</b> · ${esc(cs)} · expires ${D(c.expires)}</p>`:""}
   <div class="btns">${g.status==="pending"?`<button class="pill pill-green sm" data-agok="${a.id}">Approve &amp; issue certificate</button><button class="pill pill-ghost sm" data-agrej="${a.id}">Reject</button>`:g.status==="suspended"?`<button class="pill pill-green sm" data-agok="${a.id}">Reinstate &amp; issue new certificate</button>`:g.status==="approved"?`${c?`<a class="pill pill-ghost sm" href="#/cert/${c.id}">View certificate</a>`:""}${cs!=="valid"?`<button class="pill pill-green sm" data-agcert="${a.id}">Issue new certificate</button>`:""}<button class="pill pill-ghost sm" data-agsus="${a.id}">Suspend</button>`:""}</div>
@@ -842,7 +835,7 @@ function admin(){const u=DB.user();
   body=`<p class="note">Tenants applying to become landlords or REZ agents. Check the ID and documents, then approve or decline. Approved people pay (landlord: first month of a plan; agent: the ${K(CFG.AGENT_KIT_FEE)} kit). Record that payment in Payments and the role switches on. Agents also get their inspector certificate then.</p>`+(ras.slice().sort((x,y)=>(["submitted","under_review"].includes(y.status))-(["submitted","under_review"].includes(x.status))||y.created-x.created).map(a=>{const p=U(a.userId);
   return`<div class="ml"><div class="av" style="width:56px;height:56px;flex:none">${esc(initials(p.name))}</div><div class="mlb"><div class="sechead"><b>${esc(p.name)} · ${a.kind==="landlord"?"Landlord":"Agent"}</b><span class="st ${a.status==="declined"?"bad":a.status==="active"?"":"warn"}">${esc(RST[a.status]||a.status)}</span></div>
   <small class="note">${esc(p.email||"")} · ${esc(p.phone||"")} · applied ${D(a.created)} · ${esc((a.idType||"").toUpperCase())} ${esc(a.idNumber||"")} · TPIN ${esc(a.tpin||"")} · ${esc(a.address||"")}${a.baseCity?` · lives in ${esc(a.baseCity)} (${esc(provinceOf(a.baseCity))})`:""}${a.experienceYears!=null&&a.kind==="agent"?` · ${esc(a.experienceYears)} yr experience`:""}</small>
-  <div class="facts"><span>🪪 ${esc(a.idFileName||"no ID file")}</span><span>🤳 ${esc(a.selfieFileName||"no selfie")}</span>${a.kind==="landlord"?`<span>📄 ${a.ownershipVia==="email"?"Ownership papers by email":esc(a.ownershipFileName||"no ownership file")}</span>`:""}</div>
+  <div class="facts"><span>ID: ${esc(a.idFileName||"none")}</span><span>Photo: ${esc(a.selfieFileName||"none")}</span>${a.kind==="landlord"?`<span>Ownership: ${a.ownershipVia==="email"?"Ownership papers by email":esc(a.ownershipFileName||"no ownership file")}</span>`:""}</div>
   ${a.experience?`<p class="amsg">“${esc(a.experience)}”</p>`:""}${a.reviewNote?`<p class="note" style="margin:6px 0">Note: ${esc(a.reviewNote)}</p>`:""}
   ${["submitted","under_review"].includes(a.status)?`<div class="btns"><button class="pill pill-green sm" data-raok="${a.id}">Approve</button><button class="pill pill-ghost sm" data-ranok="${a.id}">Decline</button></div>`:""}</div></div>`}).join("")||"<p class='note'>No landlord or agent applications yet.</p>")}
  if(ATAB==="safety")body=`<p class="note">Safety problems reported on listings. Check with the landlord, and the agent if needed. Confirmed reports show on the listing's safety record; dismissed ones don't.</p>`+(incs.map(i=>{const l=DB.listing(i.listingId)||{title:"(listing removed)"};return`<div class="ml"><div class="mlb"><div class="sechead"><a href="#/l/${esc(i.listingId)}"><b>${esc(l.title)}</b></a><span class="st ${i.status==="reported"?"warn":i.status==="confirmed"?"bad":""}">${esc({reported:"New",confirmed:"Confirmed",dismissed:"Dismissed"}[i.status])}</span></div><small class="note">${esc(INCL[i.kind]||i.kind)}${i.when?` · ${esc(i.when)}`:""} · reported ${D(i.created)} by ${esc(U(i.reportedBy).name)}</small><p class="amsg">“${esc(i.details)}”</p>${i.status==="reported"?`<div class="btns"><button class="pill pill-green sm" data-incok="${i.id}">Confirm</button><button class="pill pill-ghost sm" data-incno="${i.id}">Dismiss</button></div>`:""}</div></div>`}).join("")||"<p class='note'>No safety reports.</p>");
@@ -939,7 +932,7 @@ function inbox(){const u=DB.user();if(!u)return authView("in");const ns=DB.notif
  app.querySelectorAll(".notif").forEach(c=>c.addEventListener("click",()=>{DB.markRead(c.dataset.n);c.classList.remove("unread");route2()}));
  app.querySelectorAll("[data-ch]").forEach(b=>b.onclick=()=>{const n=ns.find(x=>x.id===b.dataset.ch);const a=DB.applications().find(x=>x.id===n.appId)||{name:u.name,phone:u.phone};msgPreviewSheet(n,{...a,tenantView:true})});
  app.querySelectorAll("[data-pay]").forEach(b=>b.onclick=()=>{const n=ns.find(x=>x.id===b.dataset.pay),d=n.data;
-  sheet(`<div class="soon"><i style="background:var(--g)">🔒</i><h3>Secure ${esc(d.listing_title)}</h3><p class="note">Move-in cost ${esc(d.move_in_total)} (${esc(d.upfront)} month(s) rent + deposit).</p><p class="note">We'll send payment details after you submit. For now, confirm with the landlord directly. REZ never asks you to pay a stranger: only pay once you have seen the property and the landlord's details match.</p></div>
+  sheet(`<div class="soon"><h3>Secure ${esc(d.listing_title)}</h3><p class="note">Move-in cost ${esc(d.move_in_total)} (${esc(d.upfront)} month(s) rent + deposit).</p><p class="note">We'll send payment details after you submit. For now, confirm with the landlord directly. REZ never asks you to pay a stranger: only pay once you have seen the property and the landlord's details match.</p></div>
   <div class="paygrid">${CFG.PAY_METHODS.map(m=>`<button class="paybtn" disabled style="--pc:${m.color};opacity:.55"><i>${m.icon}</i>${esc(m.name)}</button>`).join("")}</div>
   <a class="pill pill-green" target="_blank" rel="noopener" href="${REZ_TPL.waLink(d.landlord_phone,`Hi ${d.landlord_name}, I'd like to secure ${d.listing_title}.`)}">Confirm with the landlord on WhatsApp</a><button class="pill pill-ghost" id="cx">Close</button>`);$("#cx").onclick=closeSheet})}
 const route2=()=>{const u=DB.user(),n=u?DB.unread():0,bn=$("#bellN"),bl=$("#bell");if(bl)bl.style.display=u?"":"none";if(bn){bn.textContent=n||"";bn.style.display=n?"":"none"}};
@@ -952,7 +945,7 @@ const DOCKINDS=[["qualification","Qualification"],["licence","Licence"],["cv","C
 const fsize=n=>n>=1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB";
 // Only the file name is saved on this device for now. At launch the file goes to the private bucket at this path.
 const docMeta=(f,kind,folder)=>({id:"d"+Math.random().toString(36).slice(2,9),name:f.name,type:f.type||"application/octet-stream",size:f.size,kind,uploadedAt:DB.now(),path:`${folder}/${f.name.replace(/[^\w.\-]+/g,"_")}`});
-const docList=(docs,rm)=>docs&&docs.length?`<div class="doclist">${docs.map(d=>`<div class="doc" data-doc="${d.id}"><i>${/^image\//.test(d.type)?"🖼":"📄"}</i><span><b>${esc(d.name)}</b><small>${esc(DOCKL[d.kind]||d.kind||"Document")} · ${fsize(d.size||0)}${rm?"":` · ${D(d.uploadedAt)}`}</small></span>${rm?`<button type="button" class="x" data-rmdoc="${d.id}" aria-label="Remove ${esc(d.name)}">✕</button>`:""}</div>`).join("")}</div>`:"";
+const docList=(docs,rm)=>docs&&docs.length?`<div class="doclist">${docs.map(d=>`<div class="doc" data-doc="${d.id}"><span><b>${esc(d.name)}</b><small>${esc(DOCKL[d.kind]||d.kind||"Document")} · ${fsize(d.size||0)}${rm?"":` · ${D(d.uploadedAt)}`}</small></span>${rm?`<button type="button" class="x" data-rmdoc="${d.id}" aria-label="Remove ${esc(d.name)}">✕</button>`:""}</div>`).join("")}</div>`:"";
 const CERTSTL={valid:"Valid",expired:"Expired",revoked:"Revoked",suspended:"Suspended",none:"None"};
 let AGTAB="feed",AGUSER=null;
 const tkind=t=>t.kind==="renewal"?"Annual re-verification":"New verification";
@@ -989,7 +982,7 @@ function agentView(){const u=DB.user();
  root.innerHTML=`<div class="role-panel">
  <div class="card box profile"><div class="av">${esc(initials(u.name))}</div><div style="flex:1"><h3 style="margin:0">${esc(u.name)}</h3><p class="note" style="margin:2px 0">${esc(u.phone||"no phone")} · ${esc((me.areas||[]).join(", ")||me.baseCity)}${me.areaText?` · ${esc(me.areaText)}`:""}</p><p style="margin:4px 0 0">${ok?'<span class="st">✓ REZ Certified Inspector</span>':me.status==="suspended"?'<span class="st bad">Suspended</span>':me.status==="rejected"?'<span class="st bad">Changes needed</span>':me.status==="approved"?`<span class="st bad">Certificate ${esc(cst)}</span>`:'<span class="st warn">Waiting for REZ approval</span>'} <small class="note">Agreement ${esc(me.agreementVersion||"")} ticked ${D(me.agreementAt)}</small></p>
  ${cert&&cst!=="none"?`<p class="note" style="margin:4px 0 0">Inspector ID <b>${esc(cert.no)}</b> · ${esc(CERTSTL[cst])} until ${D(cert.expires)}</p>`:""}</div>
- <div class="btns"><a class="pill pill-green sm" href="#/agent-card">My REZ ID card</a>${cert?`<a class="acct-public" id="mycert" href="#/cert/${cert.id}">My certificate</a>`:""}<button class="pill pill-ghost sm" id="loc">📍 Use my location</button><button class="pill pill-ghost sm" id="edit">${me.status==="rejected"?"Update application":"Edit profile"}</button></div></div>
+ <div class="btns"><a class="pill pill-green sm" href="#/agent-card">My REZ ID card</a>${cert?`<a class="acct-public" id="mycert" href="#/cert/${cert.id}">My certificate</a>`:""}<button class="pill pill-ghost sm" id="loc">Use my location</button><button class="pill pill-ghost sm" id="edit">${me.status==="rejected"?"Update application":"Edit profile"}</button></div></div>
  <div class="tabs">${[["feed","Tasks near me",feed.length],["mine","My tasks",mine.filter(x=>x.t.status==="accepted").length],["targets","Targets",DB.targets(u.id).filter(t=>!(t.done||{})[u.id]).length],["refs","Referral codes",""],["earn","Points",""]].map(t=>`<button class="${AGTAB===t[0]?"on":""}" data-t="${t[0]}">${t[1]}${t[2]?` <i>${t[2]}</i>`:""}</button>`).join("")}</div>
  <div class="card box"><div class="mylist">${body}</div></div></div>`;
  root.querySelector(".tabs").onclick=e=>{const b=e.target.closest("button");if(b){AGTAB=b.dataset.t;agentView()}};
@@ -1140,16 +1133,17 @@ function setupWhatsAppFloatBehaviour(){
 setupWhatsAppFloatBehaviour();
 
 // ---------- Router ----------
-function route(keep){if(keep!==true)closeSheet();const {path,r,id}=hashParts();
+function route(keep){const back=keep==="back";if(back)keep=undefined;if(keep!==true)closeSheet();const {path,r,id}=hashParts();
  if(r==="landlord"){location.hash="#/account?role=landlord";return}
  if(r==="agent"){location.hash="#/account?role=agent";return}
  if(r==="search"){location.replace("#/");return}
  if(r==="agents"){location.hash="#/agent-info";return}
- clearMaps();if(keep!==true)scrollTo(0,0);({"":home,details:detailsView,demo:demoView,"agent-card":agentCardView,r:()=>referralView(decodeURIComponent(id)),profile:profileEdit,u:()=>publicProfileView(id),listings:listingsView,pricing:pricingView,contact:contactView,map:mapView,saved:savedView,account,admin,inbox,"agent-info":agentInfoPage,cert:()=>certView(id),l:()=>detail(id)}[r]||home)();
+ clearMaps();const want=back?NAV.pos[navNo()]||0:0;if(keep!==true)scrollTo(0,0);({"":home,details:detailsView,demo:demoView,"agent-card":agentCardView,r:()=>referralView(decodeURIComponent(id)),profile:profileEdit,u:()=>publicProfileView(id),listings:listingsView,pricing:pricingView,contact:contactView,map:mapView,saved:savedView,account,admin,inbox,"agent-info":agentInfoPage,cert:()=>certView(id),l:()=>detail(id)}[r]||home)();
  document.querySelectorAll(".bnav a,.dnav a").forEach(a=>{const key=(a.getAttribute("href")||"").replace(/^#\/?/,"").split("?")[0].split("/")[0];a.classList.toggle("on",key===r)});
  const u=DB.user(),pb=$("#pbtn");const ho=$("#hdrOut");if(ho){ho.hidden=!u;ho.onclick=()=>{DB.signOut();toast("Logged out");location.hash="#/";route()}}
- if(pb){pb.innerHTML=u?(u.photo?`<img src="${esc(u.photo)}" alt="">`:esc((u.name||"?")[0].toUpperCase())):"☺";pb.href=!u?"#/account":isStaff(u)?"#/admin":"#/account"+(u.lastRole?`?role=${u.lastRole}`:"");pb.title=u?"My profile":"Sign in"}
+ if(pb){pb.innerHTML=u?(u.photo?`<img src="${esc(u.photo)}" alt="">`:esc((u.name||"?")[0].toUpperCase())):`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 4.3-6 8-6s6.8 2 8 6"/></svg>`;pb.href=!u?"#/account":isStaff(u)?"#/admin":"#/account"+(u.lastRole?`?role=${u.lastRole}`:"");pb.title=u?"My profile":"Sign in"}
  route2();
+ if(back&&want)requestAnimationFrame(()=>scrollTo(0,want));
 }
 // ---------- v8: your details, password, boarding house register, QR codes, agent ID card, referral links, demo page ----------
 /** Sign-up details REZ needs from everyone (more for landlords and agents). ID scans stay on this device; only file names are saved. */
@@ -1230,15 +1224,26 @@ function agentCardView(){const u=DB.user();if(!u)return authView("in");if(!(u.ro
 function referralView(code){const r=DB.referral(code),a=r&&DB.userById(r.agentId);
  if(!r||r.listingId){app.innerHTML=`<div class="card box" style="margin-top:20px"><h3>${r?"This referral code was already used":"Referral code not found"}</h3><p class="note">Ask your REZ agent for a new code. You can still list your property without one.</p><a class="pill pill-green" href="#/account?role=landlord">List a property</a></div>`;return}
  sessionSet("rez_pendingRef",r.code);
- app.innerHTML=`<div class="card box fade" style="margin-top:20px;max-width:560px"><p class="eyebrow" style="margin:0">REZ referral</p><h2 style="margin:6px 0">${a?esc(a.name)+" invited you":"You were invited"} to list your property on REZ</h2>
+ app.innerHTML=`<div class="card box fade" style="margin-top:20px;max-width:560px"><h2 style="margin:6px 0">${a?esc(a.name)+" invited you":"You were invited"} to list your property on REZ</h2>
  <p class="note">Your code <b>${esc(r.code)}</b> is filled in for you when you add your listing.</p><a class="pill pill-green" href="#/account?role=landlord">List my property</a></div>`}
 /** Preview only: one tap opens each demo account. Off on the live site (REZ_CONFIG.DEMO_LOGINS). */
 function demoView(){if(!CFG.DEMO_LOGINS){app.innerHTML=`<div class="card box" style="margin-top:20px"><h3>Demo accounts are switched off on this site</h3></div>`;return}
  const RL={admin:"Admin",tenant:"Tenant",landlord:"Landlord",agent:"Agent"},me=DB.user();
  app.innerHTML=`<div class="fade widepage" style="padding-top:16px"><h1 class="pagetitle">Demo accounts</h1><p class="note">One account for each role, for testing the preview. Tap one to sign in as that person. Anything you change is saved.</p>
- <div class="demogrid">${DB.demoUsers().map(d=>`<div class="card box"><p class="eyebrow" style="margin:0">${RL[d.role]}</p><b>${esc(d.name)}</b><small class="note">${esc(d.email)}</small><button class="pill pill-green sm" data-demo="${d.role}">${me&&me.id===d.id?"Signed in":"Sign in as "+RL[d.role].toLowerCase()}</button></div>`).join("")}</div>
+ <div class="demogrid">${DB.demoUsers().map(d=>`<div class="card box"><b>${RL[d.role]}: ${esc(d.name)}</b><small class="note">${esc(d.email)}</small><button class="pill pill-green sm" data-demo="${d.role}">${me&&me.id===d.id?"Signed in":"Sign in as "+RL[d.role].toLowerCase()}</button></div>`).join("")}</div>
  <p class="note">To sign in with email and password too, open the account here, then go to Account and choose Change password.</p></div>`;
  app.querySelectorAll("[data-demo]").forEach(b=>b.onclick=()=>{try{const u=DB.demoSignIn(b.dataset.demo);toast("Signed in as "+u.name);location.hash=b.dataset.demo==="admin"?"#/admin":"#/account?role="+b.dataset.demo}catch(x){toast(x.message)}})}
 
 if(CFG.DEMO_LOGINS){const fw=document.querySelector("footer .wrap");if(fw)fw.insertAdjacentHTML("beforeend",` · <a href="#/demo">Demo accounts</a>`)}
-addEventListener("hashchange",()=>route());route();
+// v8.1: back and forward behave like any website. Every page is its own history entry; going back returns to the
+// same place on the page (and the same filters on Home). A new page opens at the top.
+const NAV={pos:{},seq:0,first:0};
+try{history.scrollRestoration="manual"}catch(e){}
+// Each history entry gets a number. Arriving on an entry that already has one means back or forward.
+const navNo=()=>history.state&&history.state.rezNav;
+function stampNav(){NAV.seq=Math.max(NAV.seq,...Object.keys(NAV.pos).map(Number),0)+1;try{history.replaceState({...(history.state||{}),rezNav:NAV.seq},"")}catch(e){}return NAV.seq}
+addEventListener("scroll",()=>{const n=navNo();if(n)NAV.pos[n]=scrollY},{passive:true});
+function goBack(){if((navNo()||0)>NAV.first)history.back();else location.hash="#/"}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-back]");if(!b)return;e.preventDefault();goBack()});
+NAV.first=navNo()||stampNav();
+addEventListener("hashchange",()=>{const n=navNo();if(n&&n in NAV.pos)return route("back");if(!n)stampNav();route()});route();

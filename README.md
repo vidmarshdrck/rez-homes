@@ -107,3 +107,13 @@ One per role. They're switched on only in the preview (`DEMO_LOGINS` is false on
 | Agent | agent@demo.rezhomes |
 
 To open one, go to the preview's **Demo accounts** page (`#demo`, also linked in the footer) and tap the role. No password is stored in this repository, because anyone can read it. To sign in with email and password as well, open the demo account and set a password under **Account > Change password**, or type one into `DEMO_PASSWORD` in `config.js` yourself.
+
+### v8.1 (21 December 2026): one Home page, normal back button, type and layout
+- **Home is back in the menu** as the one page with every home (top bar: Home, Map, Saved, Account; the phone bar is the same, with drawn icons instead of emoji).
+- **Back and forward work like any website.** Every page is its own history entry. Back from a listing returns to the same spot on Home with the same filters; a new page opens at the top. The listing page's "← Back" link does the same.
+- **Type and layout follow two public design skills:** [impeccable](https://github.com/pbakaus/impeccable) by Paul Bakaus (its craft floor, typeset and layout guides) and [Taste Skill 2.6](https://github.com/Leonxlnx/taste-skill). What that changed:
+  - One font, Inter, now hosted with the site (`vendor/fonts`, SIL Open Font License) instead of loaded from Google, so it looks the same everywhere.
+  - A fixed size scale about 1.2 apart: 16px body text, 15px secondary text, 13px labels, 18 / 22 / 28 / 32px headings. Prices use even-width figures. Headings and paragraphs wrap evenly.
+  - No small uppercase labels above headings, no emoji used as icons, no see-through header or phone bar.
+  - Home opens on the search and every home. The slideshow is gone, and the three "Why REZ" cards plus the three promo cards became one plain "How REZ works" list.
+  - Listing tiles: flat with a thin border, price first, title, town, then type, deposit and upfront in one quiet line. Up to 4 per row on wide screens.
