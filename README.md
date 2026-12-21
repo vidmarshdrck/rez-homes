@@ -122,3 +122,8 @@ To open one, go to the preview's **Demo accounts** page (`#demo`, also linked in
 - Tapping a gold star, pressing Save or sending a rating updates only that part of the page; the rest stays where it is. Stars light up in gold as you tap or hover and say what the number means (for example "4 of 5 · Very good").
 - The page fades in only when you open a new page, never when something inside it changes (filters, tabs, stars, Save).
 - Web preview: `tools/build_preview.py` builds this branch into a `preview/` folder for https://vidmarshdrck.github.io/rez-homes/preview/, with demo logins on and its own browser storage (`STORAGE_PREFIX`), so it never mixes with the live site.
+
+### v8.3 (21 December 2026): slides, Search, listing gallery
+- The sliding pictures are back at the top of Home, with the heading and a Search homes button on them. The search bar has a Search button that applies the filters and jumps to the results.
+- Listing page: big photo with left and right arrows (swipe and arrow keys work too), a photo counter, and a row of every uploaded photo below it. The map sits right under the photos, and the summary sits beside them on wide screens. The other cards (what the landlord asks for, house rules, the landlord, ratings and history, amenities) flow into 1 to 3 columns so there are no big blank gaps.
+- Web preview is now at https://vidmarshdrck.github.io/rez-homes/preview/ (built with tools/build_preview.py into main/preview/; the live pages at the root are unchanged).

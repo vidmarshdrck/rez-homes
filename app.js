@@ -363,7 +363,8 @@ function detail(id){
  const prov=provinceOf(l.city),lr=DB.listingRating(l.id),pt=DB.pastTenants(l.id),inc=DB.incidents(l.id,{confirmedOnly:true}),revs=DB.reviews(l.id);
  app.innerHTML=`<div class="detail fade"><a href="#/" class="backlink" data-back>← Back</a>${l.status!=="active"?`<div class="status-banner" style="margin:8px 0">Not public yet: ${esc(SLABEL[l.status])}. Only you and REZ staff can see this.</div>`:""}
  <div class="dtop">
-  <div class="detail-hero">${galleryHTML(l.photos)}${tags(l)}</div>
+  <div class="dleft"><div class="detail-hero">${galleryHTML(l.photos)}${tags(l)}</div>
+  <div class="card box dloc"><div class="dloc-h"><h3>Location</h3><span class="note">${esc(l.address||l.city)}</span></div><div class="mini" id="mini"></div><div class="dloc-b"><button class="pill pill-gold sm" id="dir">Directions</button><a class="pill pill-ghost sm" id="sv3d" target="_blank" rel="noopener" href="${sv3d(l)}">Street View</a><a class="pill pill-ghost sm" id="sat3d" target="_blank" rel="noopener" href="${sat3d(l)}">3D satellite</a></div></div></div>
   <aside class="dsum card box">
    <h1 class="dtitle">${esc(l.title)}</h1>
    <p class="dplace">${esc(TYPES[l.type]||"")} · ${esc(l.address||l.city)}${prov?`, ${esc(prov)} Province`:""}</p>
@@ -384,7 +385,6 @@ function detail(id){
   ${landlordCardHTML(l)}
   ${histHTML(l,u)}
   <div class="card box"><h3>Amenities</h3><div class="fl">${(l.amenities||[]).map(a=>`<span class="chip">${esc(a)}</span>`).join("")||"<p class='note'>Not listed.</p>"}</div></div>
-  <div class="card box dloc"><h3>Location</h3><div class="mini" id="mini"></div><button class="pill pill-gold" style="width:100%;margin-top:12px" id="dir">Directions</button><a class="pill pill-ghost" style="width:100%;margin-top:8px" id="sv3d" target="_blank" rel="noopener" href="${sv3d(l)}">View in 3D or Street View</a><p class="note" style="margin:6px 0 0;font-size:12px">Street View coverage varies in Zambia. No imagery? <a href="${sat3d(l)}" target="_blank" rel="noopener" id="sat3d" style="color:var(--g);font-weight:700">Open 3D satellite view</a>.</p></div>
  </div>
  ${recHTML("Similar homes","Same town, type or price range",recommend({cities:[l.city],types:[l.type],rent:l.rent},4,l.id))}</div>`;
  const m=mkMap("mini",[l.lat,l.lng],15,true);L.marker([l.lat,l.lng]).addTo(m);
