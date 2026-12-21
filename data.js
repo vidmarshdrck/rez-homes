@@ -13,6 +13,8 @@ const PFX=C.STORAGE_PREFIX||"rez_",K=k=>PFX+k, get=(k,d)=>{try{const v=rawGet(K(
  set=(k,v)=>{const s=JSON.stringify(v);rawSet(K(k),s);if(window.REZ_SYNC)try{window.REZ_SYNC.changed(K(k),s)}catch(e){}};
 const uid=()=>Math.random().toString(36).slice(2,10);
 const now=()=>Date.now()+get("clock",0); // demo clock offset (admin can advance it to test expiry)
+/** v8.6: everyone who has ever lived in each sample home (not only through REZ), and the year letting began. */
+const SAMPLE_HIST={s1:[9,2019],s2:[23,2015],s3:[4,2012],s4:[11,2017],s5:[18,2016],s6:[3,2020],s7:[5,2014],s10:[6,2018]};
 const SAMPLE=[
 {id:"s1",title:"Self-contained student rooms near CBU",city:"Kitwe",type:"room",rent:1200,deposit:1200,upfront:3,yard:"Shared yard, 600 m²",address:"Riverside, Kitwe",lat:-12.808,lng:28.237,photos:["img/p5.jpg","img/p1.jpg","img/p2.jpg","img/p4.jpg"],criteria:["Student ID","Guardian contact","1 reference"],amenities:["Wi-Fi","Water incl.","Security guard"],vstatus:"verified",featured:true,verifiedAt:Date.now()-20*DAY,verifiedUntil:Date.now()+345*DAY},
 {id:"s2",title:"Girls' boarding house, Northrise",city:"Ndola",type:"boarding",rent:950,deposit:500,upfront:2,yard:"Walled plot, 30 × 40 m",address:"Northrise, Ndola",lat:-12.948,lng:28.651,photos:["img/p2.jpg","img/p3.jpg","img/p5.jpg"],criteria:["Student ID","Guardian contact"],amenities:["Water & power incl.","Shared kitchen"],vstatus:"verified",verifiedAt:Date.now()-18*DAY,verifiedUntil:Date.now()+347*DAY},
@@ -24,7 +26,7 @@ const SAMPLE=[
 {id:"s8",title:"Residential plot, Chamba Valley",city:"Lusaka",type:"land",rent:2500,deposit:2500,upfront:1,yard:"1,000 m² titled plot",address:"Chamba Valley, Lusaka",lat:-15.355,lng:28.355,photos:["img/p8.jpg","img/p6.jpg","img/p7.jpg"],criteria:["NRC","Proof of funds"],amenities:["Titled","Road access","Near power line"],vstatus:"verified",verifiedAt:Date.now()-7*DAY,verifiedUntil:Date.now()+358*DAY},
 {id:"s9",title:"Smallholding farm near Chingola",city:"Chingola",type:"farm",rent:6000,deposit:6000,upfront:2,yard:"8 hectares, borehole",address:"Hippo Pool road, Chingola",lat:-12.52,lng:27.86,photos:["img/p3.jpg","img/p6.jpg","img/p8.jpg","img/p5.jpg"],criteria:["NRC","Farming experience preferred"],amenities:["Borehole","Fenced","Workers' rooms"],vstatus:"verified",verifiedAt:Date.now()-6*DAY,verifiedUntil:Date.now()+359*DAY},
 {id:"s10",title:"1-bed apartment, Nkana East",city:"Kitwe",type:"apartment",rent:2800,deposit:2800,upfront:2,yard:"Shared parking",address:"Nkana East, Kitwe",lat:-12.82,lng:28.22,photos:["img/p4.jpg","img/p5.jpg","img/p1.jpg"],criteria:["Payslip","NRC"],amenities:["Security","Backup solar"],vstatus:"verified",verifiedAt:Date.now()-5*DAY,verifiedUntil:Date.now()+360*DAY}
-].map(x=>({...x,sample:true,owner:"sample",created:Date.now()-20*DAY,everVerified:true}));
+].map(x=>({...x,sample:true,owner:"sample",created:Date.now()-20*DAY,everVerified:true,...(SAMPLE_HIST[x.id]?{pastTenants:SAMPLE_HIST[x.id][0],lettingSince:SAMPLE_HIST[x.id][1]}:{})}));
 
 /** Seeds browseable catalog extras + test role accounts (credentials not shown in the UI). */
 function ensureTestSeed(){
@@ -90,7 +92,24 @@ function ensureDemoSeed(){if(!C.DEMO_LOGINS)return;const n=now(),DAY=864e5;let u
  const L=get("listings",[]);if(!L.some(l=>l.id==="demo-l1")){
   L.push({id:"demo-l1",title:"2-bedroom house, Parklands",city:"Kitwe",type:"house",rent:4200,deposit:4200,upfront:2,yard:"Walled yard, 20 × 30 m",address:"Parklands, Kitwe",lat:-12.795,lng:28.225,photos:["img/p7.jpg","img/p3.jpg","img/p6.jpg"],criteria:["NRC","Payslip"],amenities:["Borehole","Parking"],vstatus:"verified",everVerified:true,verifiedAt:n-5*DAY,verifiedUntil:n+360*DAY,inspection:{inspector:"Mwila Agent",date:n-5*DAY},owner:"demo-landlord",created:n-6*DAY,payConfirmed:true,feePaid:true,notes:[]});
   L.push({id:"demo-l2",title:"Shop space near Ndola CBD",city:"Ndola",type:"shop",rent:5500,deposit:5500,upfront:3,yard:"Shop floor 40 m²",address:"Broadway, Ndola",lat:-12.968,lng:28.636,photos:["img/p9.jpg","img/p8.jpg"],criteria:["PACRA business registration","NRC"],amenities:["Parking","Security"],vstatus:"awaiting_payment",payConfirmed:true,feePaid:true,owner:"demo-landlord",created:n-2*DAY,notes:[]});
-  set("listings",L)}}
+  set("listings",L)}
+ const L2=get("listings",[]);if(L2.some(l=>l.id==="demo-l1"&&l.pastTenants==null))set("listings",L2.map(l=>l.id==="demo-l1"?{...l,pastTenants:5,lettingSince:2018}:l));
+ // v8.6: sample ratings so the preview shows how ratings look. Marked sample and only seeded on the preview.
+ const rv=get("reviews",[]);if(!rv.some(r=>r.id==="rv-s-1")){const Y=365*DAY,mk=(i,lid,ll,name,h,lo,c,from,to)=>({id:"rv-s-"+i,sample:true,listingId:lid,landlordId:ll,tenantId:"sample-t"+i,tenantName:name,homeStars:h,landlordStars:lo,comment:c,livedFrom:from,livedTo:to,created:n-i*40*DAY});
+  set("reviews",[...rv,
+   mk(1,"s1","sample","Bupe",5,4,"Quiet rooms and the water never ran out. Ten minutes' walk to campus.","2023","2025"),
+   mk(2,"s1","sample","Kelvin",4,4,"Good value for students. The shared yard gets busy at weekends.","2022","2024"),
+   mk(3,"s1","sample","Natasha",4,5,"The landlord fixed a broken lock the same day.","2024",""),
+   mk(4,"s2","sample","Chipo",5,5,"Safe and clean. The matron is strict about visitors, which parents like.","2021","2024"),
+   mk(5,"s2","sample","Mwape",4,4,"Rooms are small but well kept.","2022","2023"),
+   mk(6,"s3","sample","Mutinta",5,4,"Lovely garden and a quiet street. Power cuts are rare here.","2019","2024"),
+   mk(7,"s3","sample","Daniel",4,4,"Big house, fair landlord. The deposit came back in full.","2016","2019"),
+   mk(8,"s4","sample","Lombe",4,3,"Close to UNZA. Repairs took a while.","2021","2023"),
+   mk(9,"s4","sample","Precious",3,3,"Fine flat, but the compound is noisy at night.","2023","2024"),
+   mk(10,"s6","sample","Grace",5,5,"Spacious, and the borehole means water all day.","2021","2025"),
+   mk(11,"s10","sample","Joseph",4,5,"Secure parking and a responsive landlord.","2020","2023"),
+   mk(12,"demo-l1","demo-landlord","Esther",4,5,"Well kept house and the landlord replies quickly.","2020","2024"),
+   mk(13,"demo-l1","demo-landlord","Moono",5,4,"Quiet area, walled yard, good for a family.","2018","2020")])}}
 ensureDemoSeed();
 
 // migrate v2 records (status "pending", verified flag) once
@@ -145,7 +164,7 @@ const fmtK=n=>"K"+Number(n||0).toLocaleString();
 const fmtDT=s=>s?new Date(s).toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"";
 function tplData(a){const l=listing(a.listingId)||{},ll=userById(l.owner)||{},t=userById(a.tenant)||{},base=location.origin+location.pathname;
  return{tenant_name:(a.name||t.name||"").split(" ")[0],listing_title:l.title||a.listingTitle,city:l.city||"",address:l.address||"",landlord_name:ll.name||"The landlord",landlord_phone:ll.phone||"(landlord phone)",
-  viewing_date:fmtDT(a.viewingAt),landlord_note_line:a.landlordNote?` Note from the landlord: "${a.landlordNote}"`:"",rent:fmtK(l.rent),deposit:fmtK(l.deposit),upfront:l.upfront,move_in_total:fmtK((l.rent||0)*(l.upfront||0)+(+l.deposit||0)),
+  viewing_date:fmtDT(a.viewingAt),landlord_note_line:a.landlordNote?` Note from the landlord: "${a.landlordNote}"`:"",rent:fmtK(l.rent),deposit:fmtK(a.depAgreed!=null?a.depAgreed:l.deposit),upfront:l.upfront,move_in_total:fmtK((l.rent||0)*(l.upfront||0)+(a.depAgreed!=null?a.depAgreed:(+l.deposit||0))),
   directions_url:`https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lng}`,listing_url:`${base}#/l/${l.id}`,site_url:base,landlord_wa_url:window.REZ_TPL?REZ_TPL.waLink(ll.phone,"Hi, about "+(l.title||"")):""}}
 function notify(userId,key,data,link,extra){const r=window.REZ_TPL?.render(key,"in_app",data)||{title:key,body:""};const n={id:uid(),userId,key,title:r.title,body:r.body,data,link:link||"",created:now(),read:false,channels:["in_app"],pendingChannels:["email","sms","whatsapp"],delivery:C.DELIVERY_ENABLED?"queued":"held",...(extra||{})};set("notifs",[...get("notifs",[]),n]);return n}
 function notifyApp(a,key){return notify(a.tenant,key,tplData(a),"#/l/"+a.listingId,{appId:a.id,listingId:a.listingId,tenantPhone:a.phone,tenantEmail:a.tenantEmail})}
@@ -258,11 +277,24 @@ const DB={
  isVerified:u=>!!u&&u.emailVerified!==false,
  resendCode(){const u=DB.user();if(!u)throw Error("Sign in first");const c=String(100000+Math.floor(Math.random()*900000));DB.updateUser({verifyCode:c,codeSentAt:now()});return c},
  verifyEmail(code){const u=DB.user();if(!u)throw Error("Sign in first");if(String(code).trim()!==String(u.verifyCode))throw Error("That code doesn't match. Check the email and try again.");DB.updateUser({emailVerified:true,verifyCode:null,verifiedAt:now()});return true},
- signIn(email,password){email=String(email||"").trim().toLowerCase();const u=users().find(u=>(u.email||"").toLowerCase()===email&&u.password&&u.password===password);if(!u)throw Error("Wrong email or password");
+ signIn(email,password){email=String(email||"").trim().toLowerCase();if(C.DEMO_LOGINS)ensureDemoSeed();
+  // v8.6 (preview only): a demo account whose password nobody has chosen yet takes the first password typed for it.
+  const d=C.DEMO_LOGINS&&users().find(u=>u.demo&&(u.email||"").toLowerCase()===email&&!u.pwChangedAt);
+  if(d){if(String(password||"").length<8)throw Error("Use a password of at least 8 characters");DB.updateUser({password,pwChangedAt:now(),pwSetAtSignIn:true},d.id);set("session",d.id);return userById(d.id)}
+  const u=users().find(u=>(u.email||"").toLowerCase()===email&&u.password&&u.password===password);if(!u)throw Error(users().some(u=>(u.email||"").toLowerCase()===email)?"That password doesn't match this account. Tap Forgot password to set a new one.":"No account with that email. Check the spelling or create an account.");
   if(u.locked)throw Error("This account is locked. Contact REZ customer service on WhatsApp.");set("session",u.id);return u},
  /** v8: change your own password (8+ characters). */
  changePassword(oldPw,newPw){const u=DB.user();if(!u)throw Error("Sign in first");if(u.password&&!u.demo&&u.password!==oldPw)throw Error("Your current password doesn't match");
   if(String(newPw||"").length<8)throw Error("Use a password of at least 8 characters");DB.updateUser({password:newPw,pwChangedAt:now()})},
+ /** v8.6: forgot password. Until email sending is connected, the code is shown on screen (like the email check). */
+ startReset(email){email=String(email||"").trim().toLowerCase();const u=users().find(u=>(u.email||"").toLowerCase()===email);if(!u)throw Error("No account with that email");
+  if(!u.password&&(u.google||u.apple))throw Error("This account signs in with "+(u.google?"Google":"Apple")+". Use that button instead.");
+  const code=String(100000+Math.floor(Math.random()*900000));DB.updateUser({resetCode:code,resetAt:now()},u.id);return code},
+ finishReset(email,code,pw){email=String(email||"").trim().toLowerCase();const u=users().find(u=>(u.email||"").toLowerCase()===email);
+  if(!u||!u.resetCode||String(code).trim()!==u.resetCode)throw Error("That code doesn't match. Check it and try again.");
+  if(now()-(u.resetAt||0)>30*60e3)throw Error("That code has expired. Ask for a new one.");
+  if(String(pw||"").length<8)throw Error("Use a password of at least 8 characters");
+  DB.updateUser({password:pw,pwChangedAt:now(),resetCode:null,resetAt:null},u.id);if(u.locked)throw Error("This account is locked. Contact REZ customer service on WhatsApp.");set("session",u.id);return userById(u.id)},
  signOut(){set("session",null)},
  updateUser(p,id){const s=id||get("session");set("users",users().map(u=>u.id===s?{...u,...p}:u))},
  /** v7: opens a demo account from the sign-in page (preview only, REZ_CONFIG.DEMO_LOGINS). */
@@ -293,20 +325,35 @@ const DB={
   notify(l.owner,"review_new",{},"#/l/"+listingId,{title:"New rating on "+l.title,body:`${h}★ for the home, ${ll}★ for you as landlord.`})},
  rating(rows,key){const n=rows.length;return{count:n,avg:n?Math.round(10*rows.reduce((a,r)=>a+r[key],0)/n)/10:0}},
  listingRating(lid){return DB.rating(DB.reviews(lid),"homeStars")},
+ /** v8.6: stars per level (5 down to 1) for the ratings card. */
+ ratingSpread(lid){const c=[0,0,0,0,0];DB.reviews(lid).forEach(r=>c[5-r.homeStars]++);return c},
+ /** v8.6: the landlord edits what tenants must bring and the home's history, at any time after listing. */
+ setListingDetails(lid,{criteria,pastTenants,lettingSince}){const me=DB.user(),l=listing(lid);if(!me||!l||(l.owner!==me.id&&!isStaffU(me)))throw Error("Only the landlord can edit this listing");
+  const pt=pastTenants===""||pastTenants==null?null:Math.max(0,Math.floor(+pastTenants));const ys=lettingSince===""||lettingSince==null?null:Math.floor(+lettingSince);
+  if(ys!=null&&(ys<1950||ys>new Date(now()).getFullYear()))throw Error("Enter the year you started letting it, for example 2018");
+  upd(lid,{criteria:(criteria||[]).map(c=>String(c).trim()).filter(Boolean).slice(0,15),pastTenants:pt,lettingSince:ys,detailsEdited:now()})},
  landlordRating(ownerId){return DB.rating(get("reviews",[]).filter(r=>!r.hidden&&r.landlordId===ownerId),"landlordStars")},
  // People who have lived here through REZ: accepted applications plus anyone who left a rating.
  pastTenants(lid){const s=new Set(get("apps",[]).filter(a=>a.listingId===lid&&a.status==="Accepted").map(a=>a.tenant));get("reviews",[]).filter(r=>r.listingId===lid).forEach(r=>s.add(r.tenantId));return s.size},
  // Safety incidents (fire, break-in, flooding, structural damage, injury). Anyone signed in can report; REZ checks before it shows publicly.
+ /** v8.6: a report that a listing doesn't match (photos, price, taken, place, scam). Goes to REZ admin, not WhatsApp. */
+ reportListing({listingId,reason,details,contact}){if(!reason)throw Error("Choose what's wrong");const u=DB.user();
+  set("lreports",[...get("lreports",[]),{id:"lr"+uid(),listingId,reason,details:String(details||"").trim().slice(0,600),contact:String(contact||"").trim().slice(0,80),reportedBy:u?u.id:null,status:"new",created:now()}])},
+ listingReports:()=>get("lreports",[]).sort((a,b)=>b.created-a.created),
+ setListingReportStatus(id,status){set("lreports",get("lreports",[]).map(r=>r.id===id?{...r,status,handledAt:now()}:r))},
  reportIncident({listingId,kind,when,details}){const u=DB.user();if(!u)throw Error("Sign in first");if(!kind||!String(details||"").trim())throw Error("Choose what happened and add a few details");
   set("incidents",[...get("incidents",[]),{id:"in"+uid(),listingId,kind,when:when||"",details:String(details).trim().slice(0,600),reportedBy:u.id,status:"reported",created:now()}])},
  incidents:(lid,{confirmedOnly}={})=>get("incidents",[]).filter(i=>(!lid||i.listingId===lid)&&(!confirmedOnly||i.status==="confirmed")).sort((a,b)=>b.created-a.created),
  setIncidentStatus(id,status){const me=DB.user();if(!isStaffU(me))throw Error("REZ staff only");set("incidents",get("incidents",[]).map(i=>i.id===id?{...i,status,reviewedBy:me.name,reviewedAt:now()}:i))},
  saveTenantProfile(p){DB.updateUser({profile:{...(DB.user()?.profile||{}),...p}})},
  // ----- acceptance -> notification (in-app now; email/SMS/WhatsApp at launch) -----
- acceptApplication(id,{viewingAt,note}={}){const a=get("apps",[]).find(x=>x.id===id);if(!a)throw Error("Application not found");
+ acceptApplication(id,{viewingAt,note,dep}={}){const a=get("apps",[]).find(x=>x.id===id);if(!a)throw Error("Application not found");
   const seen=a.seen==="yes";if(!seen&&!viewingAt)throw Error("Propose a viewing date and time");
-  set("apps",get("apps",[]).map(x=>x.id===id?{...x,status:"Accepted",acceptedAt:now(),viewingAt:seen?null:viewingAt,landlordNote:note||""}:x));
-  return notifyApp({...a,viewingAt,landlordNote:note||""},seen?"application_accepted_pay":"application_accepted_viewing")},
+  let depAgreed=null;if(a.depOffer!=null){if(dep!=="offer"&&dep!=="keep")throw Error("Choose whether to agree to the lower deposit");depAgreed=dep==="offer"?a.depOffer:a.depAsked}
+  set("apps",get("apps",[]).map(x=>x.id===id?{...x,status:"Accepted",acceptedAt:now(),viewingAt:seen?null:viewingAt,landlordNote:note||"",depAgreed}:x));
+  const n=notifyApp({...a,viewingAt,landlordNote:note||"",depAgreed},seen?"application_accepted_pay":"application_accepted_viewing");
+  if(depAgreed!=null){const line=depAgreed===a.depOffer?` The landlord agreed to a ${fmtK(depAgreed)} deposit.`:` The landlord kept the deposit at ${fmtK(depAgreed)}.`;set("notifs",get("notifs",[]).map(x=>x.id===n.id?{...x,body:(x.body||"")+line}:x));n.body=(n.body||"")+line}
+  return n},
  declineApplication(id){const a=get("apps",[]).find(x=>x.id===id);DB.setAppStatus(id,"Declined");return notifyApp(a,"application_declined")},
  tplData,
  notifications:uid2=>get("notifs",[]).filter(n=>n.userId===(uid2||get("session"))).sort((a,b)=>b.created-a.created),
