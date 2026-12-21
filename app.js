@@ -506,10 +506,12 @@ function bindTenantProfile(){const f=$("#tpf");if(!f)return;const p=DB.user().pr
 function authView(mode){
  const plan=id=>CFG.PLANS.find(p=>p.id===id)||{price:0};
  app.innerHTML=`<div class="fade authpage">
- <section class="about-rez">
+ <section class="about-rez about-head">
   <p class="eyebrow">Real Estate Zambia</p>
   <h1>Find a home. Fill your property. Earn by verifying.</h1>
   <p class="lead">REZ Homes lists rooms, boarding houses, family homes, shops and land across all ten provinces of Zambia. Browsing is free.</p>
+ </section>
+ <section class="about-more">
   <div class="goalgrid">${GOALS.map(g=>`<div class="goal"><i>${g[0]}</i><b>${esc(g[1])}</b><p>${esc(g[2])}</p></div>`).join("")}</div>
   <h3>One account, three ways to use it</h3>
   <div class="rolecards">
