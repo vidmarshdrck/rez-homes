@@ -791,3 +791,7 @@ footer{padding:var(--sp-5) 0 calc(var(--sp-7) + 64px);font-size:var(--fs-label);
 @media(min-width:760px){footer{padding-bottom:var(--sp-5)}}
 /* phone tiles: a little shorter so more homes fit on the screen */
 @media(max-width:599px){.lcard .ph{aspect-ratio:16/10}}
+/* v8.4: on phones the price and Apply come right after the photos, then the map */
+@media(max-width:979px){.dleft{display:contents}.dtop>.dleft>.detail-hero{order:1}.dtop>.dsum{order:2}.dtop>.dleft>.dloc{order:3}}
+/* Leaflet's layer button had no picture; draw one */
+.leaflet-control-layers-toggle{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230E1A14' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M12 3 2 8l10 5 10-5z'/%3E%3Cpath d='m2 13 10 5 10-5'/%3E%3C/svg%3E")!important;background-size:22px 22px!important;background-repeat:no-repeat;background-position:center}
