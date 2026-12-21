@@ -336,6 +336,14 @@ function rateSheet(l){let hs=0,ls=0;const starRow=id=>`<div class="starpick" id=
  $("#rvf").onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));try{DB.addReview({listingId:l.id,homeStars:hs,landlordStars:ls,...d});closeSheet();toast("Thanks for rating");const L2=DB.listing(l.id),me=DB.user();swapPart(".hist",histHTML(L2,me));bindHist(L2);const dr=$(".drate");if(dr){const r=DB.listingRating(l.id);dr.innerHTML=stars(r.avg,r.count)}}catch(x){$("#rverr").textContent=x.message}};
 }
 /** v7.3: anyone signed in can report a safety problem; REZ checks it before it shows on the listing. */
+const LREASONS=[["photos","The photos don't match the place"],["price","The price or deposit is different"],["taken","It's already taken"],["place","The location is wrong"],["scam","It looks like a scam"],["other","Something else"]];
+/** v8.6: report a listing inside REZ. It goes to REZ admin under Listing reports. */
+function listingReportSheet(l){const u=DB.user();modal(`<h3 style="margin:0">Report a problem with this listing</h3><p class="note" style="margin:0">REZ checks every report about <b>${esc(l.title)}</b>. The landlord doesn't see who reported it.</p>
+ <form class="f" id="lrf"><fieldset class="reasons"><legend class="lbl" style="margin:0 0 6px">What's wrong?</legend>${LREASONS.map(([k,v])=>`<label class="ck"><input type="radio" name="reason" value="${k}" required> ${v}</label>`).join("")}</fieldset>
+ <label class="fl2"><span>Tell us more <i>optional</i></span><textarea name="details" rows="3" maxlength="600" placeholder="What did you see?"></textarea></label>
+ ${u?"":`<label class="fl2"><span>Phone or email <i>optional, so REZ can reply</i></span><input name="contact" autocomplete="email"></label>`}
+ <p class="note" id="lrerr" style="color:#c33;margin:0"></p><button class="pill pill-green">Send report to REZ</button></form>`);
+ $("#lrf").onsubmit=e=>{e.preventDefault();try{DB.reportListing({listingId:l.id,...Object.fromEntries(new FormData(e.target))});closeSheet();toast("Thanks. REZ will check this listing.")}catch(x){$("#lrerr").textContent=x.message}}}
 function incidentSheet(l){modal(`<h3 style="margin:0">Report a safety problem</h3><p class="note" style="margin:0">REZ checks every report before it shows on <b>${esc(l.title)}</b>. If someone is in danger now, call emergency services first.</p>
  <form class="f" id="icf"><label class="sf"><span>What happened</span><select name="kind" required><option value="">Choose one</option>${INCIDENTS.map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></label>
  <label class="sf"><span>When (month)</span><input type="month" name="when"></label>
@@ -357,11 +365,22 @@ function bindGallery(root){const g=(root||document).querySelector(".gallery");if
  g.onkeydown=e=>{if(e.key==="ArrowLeft"){e.preventDefault();show(i-1)}if(e.key==="ArrowRight"){e.preventDefault();show(i+1)}};
  const m=g.querySelector(".gmain");let sx=null;m.addEventListener("touchstart",e=>{sx=e.touches[0].clientX},{passive:true});m.addEventListener("touchend",e=>{if(sx==null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>40)show(i+(dx<0?1:-1))})}
 /** v8.2: the listing's ratings and history card, rebuilt on its own after someone rates or reports. */
-function histHTML(l,u){const lr=DB.listingRating(l.id),pt=DB.pastTenants(l.id),inc=DB.incidents(l.id,{confirmedOnly:true}),revs=DB.reviews(l.id);return`<div class="card box hist"><h3>Ratings and history</h3>
-   <div class="hstats"><div><small>Home rating</small><span>${stars(lr.avg,lr.count)}</span></div><div><small>Tenants through REZ</small><b>${pt}</b></div><div><small>Safety record</small><b class="${inc.length?"bad":"ok"}">${inc.length?`${inc.length} incident${inc.length===1?"":"s"} confirmed`:"No incidents reported"}</b></div></div>
-   ${inc.length?`<ul class="inclist">${inc.map(i=>`<li><b>${esc(INCL[i.kind]||i.kind)}</b>${i.when?` · ${esc(i.when)}`:""}<br><span class="note" style="margin:0">${esc(i.details)}</span></li>`).join("")}</ul>`:""}
-   ${revs.length?`<div class="revs">${revs.slice(0,5).map(r=>`<div class="rev"><div class="rev-h"><b>${esc(r.tenantName||"Tenant")}</b><span class="note" style="margin:0">${r.livedFrom?esc(r.livedFrom)+(r.livedTo?" to "+esc(r.livedTo):" to now"):D(r.created)}</span></div><p style="margin:4px 0 0"><span class="st-on">${"★".repeat(r.homeStars)}</span><span class="st-off">${"★".repeat(5-r.homeStars)}</span> home · <span class="st-on">${"★".repeat(r.landlordStars)}</span><span class="st-off">${"★".repeat(5-r.landlordStars)}</span> landlord</p>${r.comment?`<p class="note" style="margin:4px 0 0">“${esc(r.comment)}”</p>`:""}${r.reply?`<p class="rezreply"><b>REZ replied:</b> ${esc(r.reply)}</p>`:""}</div>`).join("")}</div>`:`<p class="note" style="margin:10px 0 0">Only tenants the landlord accepted through REZ can rate this home, so every rating comes from someone who lived here.</p>`}
-   <div class="btns" style="margin-top:12px">${DB.canReview(l.id)?`<button class="pill pill-green sm" id="rate">Rate this home</button>`:""}${u?`<button class="pill pill-ghost sm" id="increp">Report a safety problem</button>`:""}</div></div>`}
+function histHTML(l,u){const lr=DB.listingRating(l.id),llr=DB.landlordRating(l.owner),rez=DB.pastTenants(l.id),inc=DB.incidents(l.id,{confirmedOnly:true}),revs=DB.reviews(l.id),sp=DB.ratingSpread(l.id);
+ const total=l.pastTenants!=null?Math.max(l.pastTenants,rez):rez,since=l.lettingSince,starRow=(n,cls="")=>`<span class="stars ${cls}" aria-hidden="true"><span class="st-on">${"★".repeat(n)}</span><span class="st-off">${"★".repeat(5-n)}</span></span>`;
+ return`<div class="card box hist"><h3>Ratings and history</h3>
+ <div class="hsum">
+  <div class="hscore">${lr.count?`<b class="hbig">${lr.avg.toFixed(1)}</b>${starRow(Math.round(lr.avg),"lg")}<span class="note" style="margin:0">${lr.count} rating${lr.count===1?"":"s"} from past tenants</span>`:`<b class="hbig hnone">–</b>${starRow(0,"lg")}<span class="note" style="margin:0">No ratings yet</span>`}</div>
+  ${lr.count?`<ul class="hbars" aria-label="How tenants rated this home">${sp.map((c,i)=>`<li><span>${5-i}</span><span class="st-on">★</span><i><b style="width:${Math.round(100*c/lr.count)}%"></b></i><em>${c}</em></li>`).join("")}</ul>`:""}
+ </div>
+ <dl class="hfacts">
+  <div><dt>Past tenants</dt><dd>${total?`<b>${total}</b>${since?` since ${since}`:""}`:"<b>None recorded</b>"}${rez?`<small>${rez} through REZ</small>`:""}</dd></div>
+  <div><dt>Landlord rating</dt><dd>${llr.count?`<b>${llr.avg.toFixed(1)}</b> ${starRow(Math.round(llr.avg))}`:"<b>No ratings yet</b>"}</dd></div>
+  <div><dt>Safety record</dt><dd><b class="${inc.length?"bad":"ok"}">${inc.length?`${inc.length} incident${inc.length===1?"":"s"} confirmed`:"No incidents reported"}</b></dd></div>
+ </dl>
+ ${inc.length?`<ul class="inclist">${inc.map(i=>`<li><b>${esc(INCL[i.kind]||i.kind)}</b>${i.when?` · ${esc(i.when)}`:""}<br><span class="note" style="margin:0">${esc(i.details)}</span></li>`).join("")}</ul>`:""}
+ ${revs.length?`<div class="revs">${revs.slice(0,4).map(r=>`<article class="rev"><div class="rev-h"><span class="rav">${esc((r.tenantName||"T")[0])}</span><div><b>${esc(r.tenantName||"Tenant")}</b><span class="note" style="margin:0;display:block">Lived here ${r.livedFrom?esc(r.livedFrom)+(r.livedTo?" to "+esc(r.livedTo):" to now"):""}</span></div>${starRow(r.homeStars)}</div>${r.comment?`<p>${esc(r.comment)}</p>`:""}${r.reply?`<p class="rezreply"><b>REZ replied:</b> ${esc(r.reply)}</p>`:""}</article>`).join("")}</div>${revs.length>4?`<p class="note" style="margin:8px 0 0">${revs.length-4} more rating${revs.length-4===1?"":"s"}</p>`:""}`:""}
+ <p class="note" style="margin:12px 0 0">Ratings come from people who lived here.${revs.some(r=>r.sample)?" The ratings on this preview are samples for testing.":""}</p>
+ <div class="btns" style="margin-top:12px">${DB.canReview(l.id)?`<button class="pill pill-green sm" id="rate">Rate this home</button>`:""}${u?`<button class="pill pill-ghost sm" id="increp">Report a safety problem</button>`:""}</div></div>`}
 function bindHist(l){const rb=$("#rate");if(rb)rb.onclick=()=>rateSheet(l);const ib=$("#increp");if(ib)ib.onclick=()=>incidentSheet(l)}
 /** Swap one part of the page without redrawing the rest. */
 function swapPart(sel,html){const el=$(sel);if(!el)return null;const t=document.createElement("div");t.innerHTML=html.trim();const n=t.firstElementChild;el.replaceWith(n);return n}
@@ -385,7 +404,7 @@ function detail(id){
    ${l.owner!==u?.id?`<button class="pill pill-green applybtn" id="apply">Apply to rent this home</button><p class="note" style="margin:-4px 0 0;font-size:13px">Opens a short form. Nothing is sent until you press Submit.</p>`:""}
    <div class="btns dact"><button class="pill pill-ghost" id="sv">${saved?"♥ Saved":"♡ Save"}</button><a class="pill pill-ghost" id="enq" target="_blank" href="${wa("Hi, I'm interested in: "+l.title+" ("+l.city+") on REZ Homes")}">WhatsApp</a></div>
    ${!l.sample&&DB.userById(l.owner)?(o=>`<a class="listedby" href="#/u/${esc(o.id)}">${avatar(o,40)}<span><small>Listed by</small><b>${esc(o.name)}</b></span></a>`)(DB.userById(l.owner)):""}
-   <button class="role-quiet" id="rep">Report: doesn't match</button>
+   <button class="role-quiet" id="rep">Report a problem with this listing</button>
   </aside>
  </div>
  <div class="dcols">
@@ -402,7 +421,7 @@ function detail(id){
  bindGallery(app);bindPhotoCarousels(app);
  $("#dir").onclick=()=>{if(l.owner!==u?.id)DB.trackVisit(id,"directions");dirSheet(l)};
  $("#enq").onclick=()=>DB.addEnquiry({listingId:id,landlord:l.owner,channel:"whatsapp",tenant:u?.id||null});
- $("#rep").onclick=()=>{location.href=wa(`Hi REZ, I'd like to report a listing that doesn't match: ${l.title} (${l.id}).`)};
+ $("#rep").onclick=()=>listingReportSheet(l);
  $("#sv").onclick=e=>{const me=DB.user();if(!me||!DB.isVerified(me))return location.hash="#/account";const s=me.saved||[],on=s.includes(id);DB.updateUser({saved:on?s.filter(x=>x!==id):[...s,id]});e.currentTarget.textContent=on?"♡ Save":"♥ Saved";e.currentTarget.setAttribute("aria-pressed",String(!on));toast(on?"Removed from saved":"Saved")};
  bindHist(l);
  const ab=$("#apply");if(ab)ab.onclick=()=>{if(!u||!DB.isVerified(u))return location.hash="#/account";if(DB.kycMissing(u,"tenant").length){toast("Add your details first. It takes a minute.");return location.hash="#/details?for=tenant&next="+encodeURIComponent("l/"+id)}applySheet(l)};
@@ -663,12 +682,12 @@ function authView(mode){
  <div class="authcard card box"><div class="seg" id="mode"><button class="${mode==="in"?"on":""}" data-m="in">Sign in</button><button class="${mode==="up"?"on":""}" data-m="up">Create account</button></div>
  <form class="f" id="auth">${mode==="up"?`<label class="fl2"><span>Full name</span><input name="name" required autocomplete="name"></label>`:""}
  <label class="fl2"><span>Email</span><input name="email" type="email" required autocomplete="email"></label>
- <label class="fl2"><span>Password</span><input name="password" type="password" required minlength="8" autocomplete="${mode==="up"?"new-password":"current-password"}"><small class="note" style="margin:0">At least 8 characters</small></label>
+ ${pwField("password","Password",mode==="up"?"new-password":"current-password")}
+ ${mode==="up"?pwField("password2","Confirm password","new-password"):`<button type="button" class="textlink forgot" id="forgot">Forgot password?</button>`}
  <p class="note" id="err" style="color:#c33;margin:0"></p><button class="pill pill-green">${mode==="up"?"Create account":"Sign in"}</button></form>
  <p class="ordiv"><span>or</span></p>
  <button class="pill gbtn" id="g">${G}<span>Continue with Google</span></button>
  <button class="pill abtn" id="ap">${A}<span>Continue with Apple</span></button>
- <p class="note" style="margin:6px 0 0">${mode==="up"?"We'll ask you to confirm your email before you apply, save or list. ":""}New accounts start as tenants. Apply to become a landlord or agent from your account.</p>
  </div>
  <section class="authintro">
   <div class="authimg" role="img" aria-label="A family home listed on REZ"></div>
@@ -678,19 +697,38 @@ function authView(mode){
   <p class="note" style="margin:0">Everyone starts as a tenant. Landlords list from ${K(plan("starter").price)} a month, and agents apply from their account.</p>
  </section></div>`;
  $("#mode").onclick=e=>{const b=e.target.closest("button");if(b)authView(b.dataset.m)};
- $("#auth").onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));try{mode==="up"?DB.signUp({...d,role:"tenant"}):DB.signIn(d.email,d.password);toast("Welcome!");afterSignIn()}catch(x){$("#err").textContent=x.message;demoHelp(d.email)}};
+ $("#auth").onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));try{
+  if(mode==="up"){if(String(d.password).length<8)throw Error("Use a password of at least 8 characters");if(d.password!==d.password2)throw Error("The two passwords don't match");delete d.password2;DB.signUp({...d,role:"tenant"})}
+  else{const u=DB.signIn(d.email,d.password);if(u.pwSetAtSignIn&&u.demo){DB.updateUser({pwSetAtSignIn:false},u.id);toast("Password saved for this demo account")}}
+  toast("Welcome!");afterSignIn()}catch(x){$("#err").textContent=x.message;if(mode==="in")demoHelp(d.email)}};
+ bindPwEyes(app);
+ const fg=$("#forgot");if(fg)fg.onclick=()=>forgotSheet($("#auth [name=email]").value);
  // Google and Apple sign-in are stand-ins until Supabase Auth is connected. Their emails count as confirmed.
  $("#g").onclick=()=>{const email="google.user."+Date.now()+"@example.com";try{DB.signUp({name:"Google User",email,password:"",role:"tenant",google:true});toast("Welcome!");afterSignIn()}catch(x){$("#err").textContent=x.message}};
  $("#ap").onclick=()=>{const email="apple.user."+Date.now()+"@privaterelay.example.com";try{DB.signUp({name:"Apple User",email,password:"",role:"tenant",apple:true});toast("Welcome!");afterSignIn()}catch(x){$("#err").textContent=x.message}};
 }
+/** v8.6: a password box with a show/hide eye inside it. */
+function pwField(name,label,ac){return`<label class="fl2"><span>${label}</span><span class="pwbox"><input name="${name}" type="password" required autocomplete="${ac}"><button type="button" class="pweye" aria-label="Show password" aria-pressed="false">${EYE}</button></span></label>`}
+const EYE=`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`,
+ EYEOFF=`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19C5.5 19 2 12 2 12a18.5 18.5 0 0 1 4.1-5.1M9.9 5.2A9.6 9.6 0 0 1 12 5c6.5 0 10 7 10 7a18.6 18.6 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2M2 2l20 20"/></svg>`;
+function bindPwEyes(root){root.querySelectorAll(".pweye").forEach(b=>b.onclick=()=>{const i=b.previousElementSibling,show=i.type==="password";i.type=show?"text":"password";b.innerHTML=show?EYEOFF:EYE;b.setAttribute("aria-pressed",show);b.setAttribute("aria-label",show?"Hide password":"Show password");i.focus()})}
+/** v8.6: forgot password. Until email is connected, the 6-digit code shows on screen in place of the email. */
+function forgotSheet(email){modal(`<div id="fpwrap"><h3 style="margin:0 0 6px">Reset your password</h3><p class="note" style="margin:0 0 12px">Enter your email and we'll send you a 6-digit code.</p>
+ <form class="f" id="fp1"><label class="fl2"><span>Email</span><input name="email" type="email" required autocomplete="email" value="${esc(email||"")}"></label><p class="note" id="fperr" style="color:#c33;margin:0"></p><button class="pill pill-green">Send code</button></form></div>`);
+ $("#fp1").onsubmit=e=>{e.preventDefault();const em=e.target.querySelector("[name=email]").value;try{const code=DB.startReset(em);
+  $("#fpwrap").innerHTML=`<h3 style="margin:0 0 6px">Enter the code and a new password</h3><p class="note" style="margin:0 0 12px">Email sending isn't connected yet, so here is your code: <b class="mono">${code}</b></p>
+  <form class="f" id="fp2"><label class="fl2"><span>6-digit code</span><input name="code" inputmode="numeric" required autocomplete="one-time-code"></label>${pwField("pw","New password","new-password")}${pwField("pw2","Confirm new password","new-password")}<p class="note" id="fperr" style="color:#c33;margin:0"></p><button class="pill pill-green">Save and sign in</button></form>`;
+  bindPwEyes($("#sheet"));
+  $("#fp2").onsubmit=ev=>{ev.preventDefault();const f=ev.target;try{if(f.querySelector("[name=pw]").value!==f.querySelector("[name=pw2]").value)throw Error("The two passwords don't match");DB.finishReset(em,f.querySelector("[name=code]").value,f.querySelector("[name=pw]").value);closeSheet();toast("Password changed. You're signed in.");afterSignIn()}catch(x){$("#fperr").textContent=x.message}}}
+ catch(x){$("#fperr").textContent=x.message}}}
 /** v8.4: a demo email that won't sign in gets a plain reason and a way in. Demo accounts have no password until the
  person sets one (Account > Change password), and they only exist on the preview. */
 function demoHelp(email){const m=String(email||"").trim().toLowerCase().match(/^(admin|tenant|landlord|agent)@demo\.rezhomes$/);const box=$("#demohelp");if(box)box.remove();if(!m)return;
  const role=m[1],err=$("#err");if(!err)return;
  if(!CFG.DEMO_LOGINS){err.insertAdjacentHTML("afterend",`<p class="note" id="demohelp" style="margin:0">Demo accounts work only on the preview: <a class="textlink" href="preview/#/demo">open the demo accounts</a>.</p>`);return}
  const u=DB.userById("demo-"+role),own=u&&u.pwChangedAt;
- err.textContent=own?"That password doesn't match the one set for this demo account.":"This demo account has no password yet.";
- err.insertAdjacentHTML("afterend",`<div id="demohelp" class="demohelp"><button type="button" class="pill pill-green" id="demogo">Open the ${role} demo account</button><p class="note" style="margin:0">Then set your own password under Account, Change password, if you want to sign in with it next time.</p></div>`);
+ err.textContent=own?"That password doesn't match the one saved for this demo account on this device.":"Use at least 8 characters.";
+ err.insertAdjacentHTML("afterend",`<div id="demohelp" class="demohelp"><button type="button" class="pill pill-green" id="demogo">Open the ${role} demo account</button><p class="note" style="margin:0">Or tap Forgot password to set a new one.</p></div>`);
  $("#demogo").onclick=()=>{try{DB.demoSignIn(role);toast("Signed in as the "+role+" demo");location.hash=role==="admin"?"#/admin":"#/account?role="+role}catch(e){toast(e.message)}}}
 /** After signing in, carry on where the person was going (e.g. a referral code they scanned). */
 function afterSignIn(){const ref=sessionGet("rez_pendingRef");if(ref&&location.hash.indexOf("role=landlord")<0){location.hash="#/account?role=landlord";return}route()}
@@ -758,8 +796,20 @@ const CARE=[["🧹","Keep it clean and fresh","First impressions count. Sweep, a
  ["📅","Plan ahead for move-outs","When a tenant gives notice, tap \"Tenant leaving soon\" so new tenants can apply before the room goes empty."]];
 const careHTML=()=>`<div class="card box"><h3>Property care tips from REZ</h3><p class="note" style="margin-top:0">A well-kept home earns more and fills faster. Here's what works for landlords across Zambia.</p><ul class="howlist">${CARE.map(c=>`<li><div><h3>${esc(c[1])}</h3><p>${esc(c[2])}</p></div></li>`).join("")}</ul></div>`;
 const rerender=()=>{const y=scrollY;clearMaps();route(true);scrollTo(0,y)};
+/** v8.6: the landlord changes what tenants must bring, and the home's history, after the listing is up. */
+function editReqSheet(l){const row=v=>`<div class="reqrow"><input name="req" value="${esc(v)}" placeholder="e.g. Payslip" maxlength="60"><button type="button" class="pweye reqdel" aria-label="Remove">✕</button></div>`;
+ modal(`<h3 style="margin:0">Edit requirements</h3><p class="note" style="margin:0">${esc(l.title)}. Tenants see these on the listing and confirm them when they apply.</p>
+ <form class="f" id="erf"><span class="lbl" style="margin:0">What tenants need to bring</span><div id="reqs">${((l.criteria||[]).length?l.criteria:[""]).map(row).join("")}</div>
+ <button type="button" class="pill pill-ghost sm" id="reqadd" style="justify-self:start">+ Add a requirement</button>
+ <span class="lbl" style="margin:8px 0 0">History of the home</span>
+ <div class="row3"><label class="fl2"><span>People who have lived here <i>everyone, not only through REZ</i></span><input name="pastTenants" type="number" min="0" max="999" value="${l.pastTenants??""}"></label><label class="fl2"><span>Letting it since <i>year</i></span><input name="lettingSince" type="number" min="1950" max="${new Date().getFullYear()}" value="${l.lettingSince??""}" placeholder="e.g. 2018"></label></div>
+ <p class="note" id="ererr" style="color:#c33;margin:0"></p><button class="pill pill-green">Save changes</button></form>`);
+ const box=$("#reqs"),bindDel=()=>box.querySelectorAll(".reqdel").forEach(b=>b.onclick=()=>{b.parentElement.remove();if(!box.children.length)box.insertAdjacentHTML("beforeend",row(""));bindDel()});bindDel();
+ $("#reqadd").onclick=()=>{box.insertAdjacentHTML("beforeend",row(""));bindDel();box.lastElementChild.querySelector("input").focus()};
+ $("#erf").onsubmit=e=>{e.preventDefault();const f=e.target;try{DB.setListingDetails(l.id,{criteria:[...f.querySelectorAll("input[name=req]")].map(i=>i.value),pastTenants:f.querySelector("[name=pastTenants]").value,lettingSince:f.querySelector("[name=lettingSince]").value});closeSheet();toast("Requirements saved");rerender()}catch(x){$("#ererr").textContent=x.message}}}
 /** Builds the action buttons for one landlord listing row. */
-function actionsFor(l,sub){const b=(a,t,c="pill-ghost")=>`<button class="pill ${c} sm" data-act="${a}">${t}</button>`;const renewB=l=>l.vexpired&&!l.renewalPaid?b("renew",`Renew verification ${K(CFG.VERIFICATION_FEE)}/yr`,"pill-green"):"";
+function actionsFor(l,sub){return actionsCore(l,sub)+`<button class="pill pill-ghost sm" data-act="editreq">Edit requirements</button>`}
+function actionsCore(l,sub){const b=(a,t,c="pill-ghost")=>`<button class="pill ${c} sm" data-act="${a}">${t}</button>`;const renewB=l=>l.vexpired&&!l.renewalPaid?b("renew",`Renew verification ${K(CFG.VERIFICATION_FEE)}/yr`,"pill-green"):"";
  switch(l.status){
   case"draft":return b("submit","Submit for verification","pill-green");
   case"verification":return l.vstatus==="awaiting_payment"&&!l.payConfirmed?b("payverify",`Pay verification fee ${K(CFG.VERIFICATION_FEE)}`,"pill-green"):`<span class="note">REZ staff will contact you to inspect the property.</span>`;
@@ -769,7 +819,7 @@ function actionsFor(l,sub){const b=(a,t,c="pill-ghost")=>`<button class="pill ${
   case"occupied":return b("reactivate","Reactivate","pill-green")+b("leaving","Tenant leaving soon","pill-gold")+renewB(l);
   case"expired":return b("reactivate",`Reactivate (pay 1 month)`,"pill-green")+b("occupied","It's occupied")+renewB(l);
  }return""}
-function listingAction(a,l,u){const pl=DB.plan(u);
+function listingAction(a,l,u){const pl=DB.plan(u);if(a==="editreq")return editReqSheet(l);
  if(a==="submit"||a==="resubmit"){DB.submitForVerification(l.id);toast("Submitted for verification");return rerender()}
  if(a==="payverify")return payFlow({purpose:"verification",amount:CFG.VERIFICATION_FEE,listingId:l.id,label:`Verification: ${l.title}`,onDone:rerender});
  if(a==="boost")return boostSheet(l);
@@ -842,7 +892,7 @@ function admin(){const u=DB.user();
  const pend=pays.filter(p=>p.status==="pending");
  const tasks=DB.tasks(),agents=DB.agents(),submitted=tasks.filter(t=>t.status==="submitted"),renewDue=own.filter(l=>l.vexpired);
  const ras=DB.roleAppsAll(),raOpen=ras.filter(a=>a.status==="submitted"||a.status==="under_review"),incs=DB.incidents(),incOpen=incs.filter(i=>i.status==="reported");
- const T=[["roles","Role applications",raOpen.length],["safety","Safety reports",incOpen.length],["queue","Verification queue",queue.length+renewDue.length],["tasks","Inspection tasks",submitted.length],["agents","Inspector applications",agents.filter(a=>a.agent.status==="pending").length],["listings","All listings",all.length],["payments","Payments",pend.length],["overdue","Overdue fees",overdue.length],["occupied","Occupied follow-up",occ.length],["people","People",""],["targets","Targets and points",DB.targets().reduce((a,t)=>a+Object.values(t.done||{}).filter(d=>d.status==="claimed").length,0)],["ratings","Ratings",""],["tools","Tools",""]];
+ const T=[["roles","Role applications",raOpen.length],["lreports","Listing reports",DB.listingReports().filter(r=>r.status==="new").length],["safety","Safety reports",incOpen.length],["queue","Verification queue",queue.length+renewDue.length],["tasks","Inspection tasks",submitted.length],["agents","Inspector applications",agents.filter(a=>a.agent.status==="pending").length],["listings","All listings",all.length],["payments","Payments",pend.length],["overdue","Overdue fees",overdue.length],["occupied","Occupied follow-up",occ.length],["people","People",""],["targets","Targets and points",DB.targets().reduce((a,t)=>a+Object.values(t.done||{}).filter(d=>d.status==="claimed").length,0)],["ratings","Ratings",""],["tools","Tools",""]];
  const TLABEL={open:"Open · waiting for an agent",offered:"Offered to agent",accepted:"Agent accepted",submitted:"Report submitted · review it",approved:"Report approved",handled_by_staff:"Handled by staff"};
  const taskOf=lid=>tasks.filter(t=>t.listingId===lid).slice(-1)[0];
  const approved=agents.filter(a=>DB.canInspect(a));
@@ -875,6 +925,7 @@ function admin(){const u=DB.user();
   <div class="facts"><span>ID: ${esc(a.idFileName||"none")}</span><span>Photo: ${esc(a.selfieFileName||"none")}</span>${a.kind==="landlord"?`<span>Ownership: ${a.ownershipVia==="email"?"Ownership papers by email":esc(a.ownershipFileName||"no ownership file")}</span>`:""}</div>
   ${a.experience?`<p class="amsg">“${esc(a.experience)}”</p>`:""}${a.reviewNote?`<p class="note" style="margin:6px 0">Note: ${esc(a.reviewNote)}</p>`:""}
   ${["submitted","under_review"].includes(a.status)?`<div class="btns"><button class="pill pill-green sm" data-raok="${a.id}">Approve</button><button class="pill pill-ghost sm" data-ranok="${a.id}">Decline</button></div>`:""}</div></div>`}).join("")||"<p class='note'>No landlord or agent applications yet.</p>")}
+ if(ATAB==="lreports")body=`<p class="note">Reports that a listing doesn't match. Check the listing, ask the landlord or send an agent, then mark it handled.</p>`+(DB.listingReports().map(r=>{const l=DB.listing(r.listingId)||{title:"(listing removed)"};return`<div class="ml"><div class="mlb"><div class="sechead"><a href="#/l/${esc(r.listingId)}"><b>${esc(l.title)}</b></a><span class="st ${r.status==="new"?"warn":""}">${r.status==="new"?"New":"Handled"}</span></div><small class="note">${esc((LREASONS.find(x=>x[0]===r.reason)||[,r.reason])[1])} · ${D(r.created)} · ${r.reportedBy?esc(U(r.reportedBy).name):"Not signed in"}${r.contact?" · "+esc(r.contact):""}</small>${r.details?`<p class="amsg">“${esc(r.details)}”</p>`:""}${r.status==="new"?`<div class="btns"><button class="pill pill-green sm" data-lrok="${r.id}">Mark handled</button></div>`:""}</div></div>`}).join("")||"<p class='note'>No listing reports.</p>");
  if(ATAB==="safety")body=`<p class="note">Safety problems reported on listings. Check with the landlord, and the agent if needed. Confirmed reports show on the listing's safety record; dismissed ones don't.</p>`+(incs.map(i=>{const l=DB.listing(i.listingId)||{title:"(listing removed)"};return`<div class="ml"><div class="mlb"><div class="sechead"><a href="#/l/${esc(i.listingId)}"><b>${esc(l.title)}</b></a><span class="st ${i.status==="reported"?"warn":i.status==="confirmed"?"bad":""}">${esc({reported:"New",confirmed:"Confirmed",dismissed:"Dismissed"}[i.status])}</span></div><small class="note">${esc(INCL[i.kind]||i.kind)}${i.when?` · ${esc(i.when)}`:""} · reported ${D(i.created)} by ${esc(U(i.reportedBy).name)}</small><p class="amsg">“${esc(i.details)}”</p>${i.status==="reported"?`<div class="btns"><button class="pill pill-green sm" data-incok="${i.id}">Confirm</button><button class="pill pill-ghost sm" data-incno="${i.id}">Dismiss</button></div>`:""}</div></div>`}).join("")||"<p class='note'>No safety reports.</p>");
  if(ATAB==="people"){const q=(ADMQ||"").toLowerCase(),list=users.filter(p=>!q||[p.name,p.email,p.phone,(p.kyc||{}).idNumber].join(" ").toLowerCase().includes(q));
   body=`<form class="f inl" id="newu"><input name="name" required placeholder="Full name"><input name="email" type="email" required placeholder="Email"><input name="phone" placeholder="Phone"><select name="role"><option value="tenant">Tenant</option><option value="landlord">Landlord</option><option value="agent">Agent</option></select><button class="pill pill-green sm">Create account</button></form>
@@ -904,6 +955,7 @@ function admin(){const u=DB.user();
  <div class="tabs">${T.map(t=>`<button class="${ATAB===t[0]?"on":""}" data-t="${t[0]}">${t[1]}${t[2]!==""?` <i>${t[2]}</i>`:""}</button>`).join("")}</div>
  <div class="card box"><div class="mylist">${body}</div></div></div>`;
  app.querySelector(".tabs").onclick=e=>{const b=e.target.closest("button");if(b){ATAB=b.dataset.t;admin()}};
+ app.querySelectorAll("[data-lrok]").forEach(b=>b.onclick=()=>{DB.setListingReportStatus(b.dataset.lrok,"handled");toast("Marked handled");admin()});
  app.querySelectorAll("[data-incok]").forEach(b=>b.onclick=()=>{DB.setIncidentStatus(b.dataset.incok,"confirmed");toast("Confirmed · shows on the listing");admin()});
  app.querySelectorAll("[data-incno]").forEach(b=>b.onclick=()=>{DB.setIncidentStatus(b.dataset.incno,"dismissed");toast("Dismissed");admin()});
  app.querySelectorAll("[data-raok]").forEach(b=>b.onclick=()=>{DB.setRoleAppStatus(b.dataset.raok,"approved");toast("Approved · they can pay now");admin()});
