@@ -44,7 +44,7 @@ window.REZ_CONFIG = {
   // DEMO_LOGINS shows "Try a demo account" buttons on the sign-in page. Turn it off before launch.
   // DEMO_PASSWORD: leave blank and the demo accounts open only from those buttons. Shadrick can type a password
   // here himself if he wants to sign in to them with email and password too.
-  DEMO_LOGINS: true,
+  DEMO_LOGINS: false,
   DEMO_PASSWORD: "",
   // Payment order: mobile money first, Binance (crypto), PayPal last. No account numbers or wallet addresses in the UI.
   PAY_METHODS: [
