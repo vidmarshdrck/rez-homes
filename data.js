@@ -8,7 +8,8 @@ const C=window.REZ_CONFIG, DAY=864e5;
 const LS=(()=>{try{const t="rez__t";localStorage.setItem(t,"1");localStorage.removeItem(t);return localStorage}catch(e){return null}})(),MEM={};
 const rawGet=k=>LS?LS.getItem(k):(k in MEM?MEM[k]:null), rawSet=(k,v)=>{if(LS)LS.setItem(k,v);else MEM[k]=v};
 window.REZ_STORE={get:rawGet,set:rawSet,keys:()=>LS?Object.keys(LS):Object.keys(MEM)}; // used by the preview's online save
-const K=k=>"rez_"+k, get=(k,d)=>{try{const v=rawGet(K(k));return v==null?d:(JSON.parse(v)??d)}catch(e){return d}},
+// STORAGE_PREFIX keeps the web preview (/preview/) apart from the live site in the same browser.
+const PFX=C.STORAGE_PREFIX||"rez_",K=k=>PFX+k, get=(k,d)=>{try{const v=rawGet(K(k));return v==null?d:(JSON.parse(v)??d)}catch(e){return d}},
  set=(k,v)=>{const s=JSON.stringify(v);rawSet(K(k),s);if(window.REZ_SYNC)try{window.REZ_SYNC.changed(K(k),s)}catch(e){}};
 const uid=()=>Math.random().toString(36).slice(2,10);
 const now=()=>Date.now()+get("clock",0); // demo clock offset (admin can advance it to test expiry)

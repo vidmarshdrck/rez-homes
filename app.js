@@ -376,7 +376,7 @@ const closeSheet=()=>{const s=$("#sheet");s.classList.add("hide");s.classList.re
 function dirSheet(l){
  sheet(`<h3>Directions to ${esc(l.title)}</h3><p class="note">${esc(l.address)}</p><a class="pill pill-green" id="go" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lng}">Start trip now</a><button class="pill pill-gold" id="later">Save trip for later</button><button class="pill pill-ghost" id="cx">Cancel</button>`);
  $("#go").onclick=closeSheet;$("#cx").onclick=closeSheet;
- $("#later").onclick=()=>{const u=DB.user();const t={id:l.id,title:l.title,lat:l.lat,lng:l.lng,at:Date.now()};if(u)DB.updateUser({trips:[...(u.trips||[]).filter(x=>x.id!==l.id),t]});else{const g=JSON.parse(localStorage.getItem("rez_guestTrips")||"[]").filter(x=>x.id!==l.id);g.push(t);localStorage.setItem("rez_guestTrips",JSON.stringify(g))}closeSheet();toast("Trip saved. Find it in Saved.")};
+ $("#later").onclick=()=>{const u=DB.user();const t={id:l.id,title:l.title,lat:l.lat,lng:l.lng,at:Date.now()};if(u)DB.updateUser({trips:[...(u.trips||[]).filter(x=>x.id!==l.id),t]});else{const g=JSON.parse(localStorage.getItem((CFG.STORAGE_PREFIX||"rez_")+"guestTrips")||"[]").filter(x=>x.id!==l.id);g.push(t);localStorage.setItem((CFG.STORAGE_PREFIX||"rez_")+"guestTrips",JSON.stringify(g))}closeSheet();toast("Trip saved. Find it in Saved.")};
 }
 const OCC=[["student","Student"],["employed","Employed"],["self","Self-employed"],["none","Not working"],["other","Other"]];
 const OCCL=Object.fromEntries(OCC),HH=[["single","Single"],["couple","Couple"],["family","Family"]],HHL=Object.fromEntries(HH);
@@ -450,7 +450,7 @@ function mapView(){
 }
 
 // ---------- Saved ----------
-function savedView(){const u=DB.user(),trips=u?u.trips||[]:JSON.parse(localStorage.getItem("rez_guestTrips")||"[]"),sv=(u?.saved||[]).map(DB.listing).filter(Boolean);
+function savedView(){const u=DB.user(),trips=u?u.trips||[]:JSON.parse(localStorage.getItem((CFG.STORAGE_PREFIX||"rez_")+"guestTrips")||"[]"),sv=(u?.saved||[]).map(DB.listing).filter(Boolean);
  app.innerHTML=`<div class="fade" style="padding-top:20px"><h2>Saved</h2><div class="card box"><h3>Saved trips</h3><div class="list">${trips.map(t=>`<div class="it"><a href="#/l/${t.id}"><b>${esc(t.title)}</b></a><a class="pill pill-green sm" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${t.lat},${t.lng}">Start trip</a></div>`).join("")||"<p class='note'>No saved trips yet. Tap Directions on a listing, then Save trip for later.</p>"}</div></div>
  <div class="card box"><h3>Saved homes</h3>${u?`<div class="grid">${sv.map(card).join("")||"<p class='note'>Nothing saved yet.</p>"}</div>`:"<p class='note'><a href='#/account' style='color:var(--g);font-weight:700'>Sign in</a> to save homes.</p>"}</div></div>`}
 
