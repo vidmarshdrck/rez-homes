@@ -798,3 +798,5 @@ footer{padding:var(--sp-5) 0 calc(var(--sp-7) + 64px);font-size:var(--fs-label);
 /* v8.5: stat cards fill the row at any count */
 @media(min-width:760px){.kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}}
 @media(max-width:759px){.kpis .card:last-child:nth-child(odd){grid-column:1/-1}}
+/* v8.5: tab rows wrap on tablets and laptops so no tab is cut off */
+@media(min-width:760px){.tabs{flex-wrap:wrap;overflow:visible;row-gap:8px}}
