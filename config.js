@@ -40,6 +40,12 @@ window.REZ_CONFIG = {
   // Email sign-ups must confirm their email before they can apply, save, list or inspect.
   // Until email sending is switched on, the preview shows the code on screen.
   EMAIL_CODE_ON_SCREEN: true,
+  // ----- v7: demo accounts, one per role (admin, tenant, landlord, agent) -----
+  // DEMO_LOGINS shows "Try a demo account" buttons on the sign-in page. Turn it off before launch.
+  // DEMO_PASSWORD: leave blank and the demo accounts open only from those buttons. Shadrick can type a password
+  // here himself if he wants to sign in to them with email and password too.
+  DEMO_LOGINS: true,
+  DEMO_PASSWORD: "",
   // Payment order: mobile money first, Binance (crypto), PayPal last. No account numbers or wallet addresses in the UI.
   PAY_METHODS: [
     { id: "mtn", name: "MTN Mobile Money", icon: "📱", color: "#FFCB05", group: "mobile" },

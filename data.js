@@ -64,6 +64,24 @@ function ensureTestSeed(){
  set("seed_v61",true);
 }
 ensureTestSeed();
+// v7: one demo account per role. No password is stored unless REZ_CONFIG.DEMO_PASSWORD is set.
+const DEMO_USERS=[
+ {id:"demo-admin",name:"Mutale Admin",email:"admin@demo.rezhomes",role:"admin",roles:["admin"],phone:"+260970000101"},
+ {id:"demo-tenant",name:"Bwalya Tenant",email:"tenant@demo.rezhomes",role:"tenant",roles:["tenant"],phone:"+260970000102",profile:{occupation:"student",institution:"Copperbelt University",fromTown:"Kitwe",household:"single",adults:1,children:0}},
+ {id:"demo-landlord",name:"Chileshe Landlord",email:"landlord@demo.rezhomes",role:"landlord",roles:["tenant","landlord"],phone:"+260970000103",plan:"landlord"},
+ {id:"demo-agent",name:"Mwila Agent",email:"agent@demo.rezhomes",role:"agent",roles:["tenant","agent"],phone:"+260970000104",agentId:"REZ-AG-DEMO01"}];
+function ensureDemoSeed(){const n=now(),DAY=864e5;let us=get("users",[]);const pw=C.DEMO_PASSWORD||("demo-"+uid()+uid());
+ DEMO_USERS.forEach(d=>{const ex=us.find(u=>u.id===d.id);if(ex){if(C.DEMO_PASSWORD&&ex.password!==C.DEMO_PASSWORD)ex.password=C.DEMO_PASSWORD;return}
+  const u={...d,password:pw,demo:true,google:false,emailVerified:true,plan:d.plan||"starter",subPaidUntil:d.plan?n+30*DAY:0,saved:[],trips:[],meets:{},created:n-7*DAY};
+  if(d.id==="demo-agent"){const ll=[-12.81,28.21];u.agent={status:"approved",email:d.email,nrc:"",experienceYears:4,experience:"Demo agent based in Kitwe",licenceType:"none",docs:[{id:"ddemo",name:"ID.jpg",kind:"id_document",size:0,uploadedAt:n}],baseCity:"Kitwe",areas:["Kitwe","Ndola","Chingola"],availability:["Saturdays"],lat:ll[0],lng:ll[1],locSource:"city",agreementAt:n,agreementVersion:C.AGENT_AGREEMENT_VERSION,submittedAt:n-7*DAY,reviewedAt:n-6*DAY,reviewedBy:"Mutale Admin",kit:{status:"collected",items:C.AGENT_KIT||[]}}}
+  us.push(u)});
+ set("users",us);
+ const certs=get("certs",[]);if(!certs.some(c=>c.agentId==="demo-agent"))set("certs",[...certs,{id:"cert-demo-agent",no:"REZ-INS-DEMO01",agentId:"demo-agent",issued:n-6*DAY,expires:n+C.INSPECTOR_CERT_DAYS*DAY,issuedBy:"Mutale Admin",revoked:false}]);
+ const L=get("listings",[]);if(!L.some(l=>l.id==="demo-l1")){
+  L.push({id:"demo-l1",title:"2-bedroom house, Parklands",city:"Kitwe",type:"house",rent:4200,deposit:4200,upfront:2,yard:"Walled yard, 20 × 30 m",address:"Parklands, Kitwe",lat:-12.795,lng:28.225,photos:["img/p7.jpg","img/p3.jpg","img/p6.jpg"],criteria:["NRC","Payslip"],amenities:["Borehole","Parking"],vstatus:"verified",everVerified:true,verifiedAt:n-5*DAY,verifiedUntil:n+360*DAY,inspection:{inspector:"Mwila Agent",date:n-5*DAY},owner:"demo-landlord",created:n-6*DAY,payConfirmed:true,feePaid:true,notes:[]});
+  L.push({id:"demo-l2",title:"Shop space near Ndola CBD",city:"Ndola",type:"shop",rent:5500,deposit:5500,upfront:3,yard:"Shop floor 40 m²",address:"Broadway, Ndola",lat:-12.968,lng:28.636,photos:["img/p9.jpg","img/p8.jpg"],criteria:["PACRA business registration","NRC"],amenities:["Parking","Security"],vstatus:"awaiting_payment",payConfirmed:true,feePaid:true,owner:"demo-landlord",created:n-2*DAY,notes:[]});
+  set("listings",L)}}
+ensureDemoSeed();
 
 // migrate v2 records (status "pending", verified flag) once
 (()=>{const a=get("listings",[]);if(a.some(l=>!l.vstatus)){set("listings",a.map(l=>l.vstatus?l:{...l,vstatus:l.verified?"verified":"awaiting_payment",payConfirmed:false}))}})();
@@ -217,6 +235,9 @@ const DB={
  signIn(email,password){const u=users().find(u=>u.email===email&&u.password===password);if(!u)throw Error("Wrong email or password");set("session",u.id);return u},
  signOut(){localStorage.removeItem(K("session"))},
  updateUser(p,id){const s=id||get("session");set("users",users().map(u=>u.id===s?{...u,...p}:u))},
+ /** v7: opens a demo account from the sign-in page (preview only, REZ_CONFIG.DEMO_LOGINS). */
+ demoSignIn(role){if(!C.DEMO_LOGINS)throw Error("Demo accounts are switched off");ensureDemoSeed();const u=userById("demo-"+role);if(!u)throw Error("No demo account for "+role);set("session",u.id);return u},
+ demoUsers:()=>DEMO_USERS.map(d=>({...d})),
  staffDemo(){ensureTestSeed();let u=users().find(x=>x.email==="staff@rez.test")||users().find(x=>x.role==="admin");if(!u){const us=users();u={id:"u-staff",name:"REZ Staff",email:"staff@rez.test",password:"rez-test-1",role:"admin",roles:["admin"],saved:[],trips:[],meets:{}};us.push(u);set("users",us)}set("session",u.id);return u},
  applications:()=>get("apps",[]),
  apply(a){const x=get("apps",[]);const n={...a,id:uid(),status:"Submitted",created:now()};x.push(n);set("apps",x);return n},

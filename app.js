@@ -552,7 +552,9 @@ function authView(mode){
  <input name="email" type="email" required placeholder="Email"><input name="password" type="password" required minlength="6" placeholder="Password (min 6)">
  <p class="note" id="err" style="color:#c33;margin:0"></p><button class="pill pill-green">${mode==="up"?"Create account":"Sign in"}</button></form>
  <p class="note" style="margin:10px 0 0">${mode==="up"?"With email, we'll ask you to confirm your address before you apply, save or list. ":""}New accounts start as tenants. Apply to become a landlord or agent from your account.</p>
+ ${CFG.DEMO_LOGINS?`<div class="demobox"><b>Try a demo account</b><p class="note" style="margin:2px 0 8px">Preview only. Opens a ready-made account for each role.</p><div class="demogrid">${DB.demoUsers().map(d=>`<button type="button" class="pill pill-ghost sm" data-demo="${d.id.replace("demo-","")}">${esc({admin:"Admin",tenant:"Tenant",landlord:"Landlord",agent:"Agent"}[d.id.replace("demo-","")])}<small>${esc(d.email)}</small></button>`).join("")}</div></div>`:""}
  </div></div>`;
+ app.querySelectorAll("[data-demo]").forEach(b=>b.onclick=()=>{try{const u=DB.demoSignIn(b.dataset.demo);toast("Signed in as "+u.name);location.hash=b.dataset.demo==="admin"?"#/admin":"#/account?role="+b.dataset.demo;route()}catch(x){toast(x.message)}});
  $("#mode").onclick=e=>{const b=e.target.closest("button");if(b)authView(b.dataset.m)};
  $("#auth").onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));try{mode==="up"?DB.signUp({...d,role:"tenant"}):DB.signIn(d.email,d.password);toast("Welcome!");route()}catch(x){$("#err").textContent=x.message}};
  // Google and Apple sign-in are stand-ins until Supabase Auth is connected. Their emails count as confirmed.
