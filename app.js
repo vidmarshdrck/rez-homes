@@ -158,7 +158,9 @@ function publicProfileView(id){const me=DB.user(),pid=id==="me"&&me?me.id:id,p=D
 /** v7.2: the owner edits their public profile: photo, name, bio, town, languages, phone and whether to show WhatsApp. */
 function profileEdit(){const u=DB.user();if(!u)return authView("in");if(!DB.isVerified(u))return verifyView();
  let photo=u.photo||"";const canShowPhone=(u.roles||[]).some(r=>r==="landlord"||r==="agent");
- app.innerHTML=`<div class="fade profile-page"><a href="#/account" class="note">← My account</a><h1 class="pagetitle">Edit profile</h1>
+ const miss=DB.kycMissing(u,(u.roles||[]).includes("landlord")?"landlord":(u.roles||[]).includes("agent")?"agent":"tenant");
+ app.innerHTML=`<div class="fade profile-page"><a href="#/account" class="backlink">← My account</a><h1 class="pagetitle">Edit profile</h1>
+ <div class="split">
  <form class="f card box pedit" id="pef">
   <div class="pphoto"><span id="pav">${avatar({...u,photo},96)}</span><div><b>Profile photo</b><p class="note" style="margin:2px 0 8px">A clear photo of your face helps people trust you.</p><div class="btns"><label class="pill pill-ghost sm" for="pfile">Upload photo</label><input type="file" id="pfile" accept="image/*" hidden><button type="button" class="pill pill-ghost sm" id="prm"${photo?"":" hidden"}>Remove</button></div></div></div>
   <label class="sf"><span>Full name</span><input name="name" required value="${esc(u.name||"")}"></label>
@@ -169,9 +171,15 @@ function profileEdit(){const u=DB.user();if(!u)return authView("in");if(!DB.isVe
   ${canShowPhone?`<label class="ck"><input type="checkbox" name="showPhone"${u.showPhone?" checked":""}> Show a WhatsApp button on my public profile</label>`:`<p class="note" style="margin:0">Your phone stays private. Landlords see it only when you apply to their property.</p>`}
   <p class="note" id="perr" style="color:#c33;margin:0"></p>
   <div class="btns"><button class="pill pill-green">Save profile</button><a class="pill pill-ghost" href="#/u/${esc(u.id)}">View public profile</a></div>
- </form></div>`;
- const f=$("#pef"),bio=f.querySelector("textarea");bio.oninput=()=>{$("#bioN").textContent=bio.value.length+"/300"};
- $("#pfile").onchange=async e=>{const file=e.target.files[0];if(!file)return;try{photo=await compressAvatar(file);$("#pav").innerHTML=avatar({...u,photo},96);$("#prm").hidden=false}catch(x){toast("Couldn't read that photo")}};
+ </form>
+ <aside class="side">
+  <div class="card box pprev"><h3>How others see you</h3><div class="pprev-h"><span id="pvav">${avatar({...u,photo},64)}</span><div><b id="pvname">${esc(u.name||"")}</b><small class="note" id="pvtown">${esc(u.town||"")}</small></div></div><p id="pvbio" class="pvbio">${esc(u.bio||"")||'<span class="note">Your bio shows here.</span>'}</p><small class="note" id="pvlang">${u.languages?"Speaks "+esc(u.languages):""}</small></div>
+  <div class="card box"><h3>Your details</h3>${miss.length?`<p class="note" style="margin:0 0 8px">Still missing: ${esc(miss.join(", "))}.</p><a class="pill pill-green sm" href="#/details">Finish your details</a>`:`<p class="note" style="margin:0 0 8px">Complete. REZ has what it needs for you to apply and list.</p><a class="pill pill-ghost sm" href="#/details">Review details</a>`}</div>
+ </aside></div></div>`;
+ const f=$("#pef"),bio=f.querySelector("textarea");
+ const live=()=>{const d=Object.fromEntries(new FormData(f));$("#pvname").textContent=d.name||"";$("#pvtown").textContent=d.town||"";$("#pvlang").textContent=d.languages?"Speaks "+d.languages:"";$("#pvbio").textContent=d.bio||"";$("#bioN").textContent=bio.value.length+"/300"};
+ f.addEventListener("input",live);f.addEventListener("change",live);
+ $("#pfile").onchange=async e=>{const file=e.target.files[0];if(!file)return;try{photo=await compressAvatar(file);$("#pav").innerHTML=avatar({...u,photo},96);$("#pvav").innerHTML=avatar({...u,photo},64);$("#prm").hidden=false}catch(x){toast("Couldn't read that photo")}};
  $("#prm").onclick=()=>{photo="";$("#pav").innerHTML=avatar({...u,photo:""},96);$("#prm").hidden=true};
  f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));try{DB.saveProfile({...d,showPhone:!!d.showPhone,photo});toast("Profile saved");location.hash="#/u/"+u.id}catch(x){$("#perr").textContent=x.message}};
 }
@@ -196,9 +204,12 @@ function recMarquee(c){
  const item=l=>`<a class="mq-card" href="#/l/${l.id}" draggable="false"><div class="mq-ph"><img src="${esc(l.photos?.[0]||"img/p1.jpg")}" alt="" draggable="false" loading="lazy">${tags(l)}</div><div class="mq-meta"><span class="city">${esc(l.city)} · ${TYPES[l.type]||esc(l.type)}</span><b>${esc(l.title)}</b><span class="pr">${K(l.rent)}<small> /month</small></span></div></a>`;
  const cards=list.map(item).join("");
  return`<section id="recs" class="recs"><div class="sechead"><h2>Recommended for you</h2><span class="note mq-hint" style="margin:0">Hover or touch to stop · drag to browse</span></div><p class="note">${esc(c.why)}</p>
- <div class="marquee" id="mq" tabindex="0" aria-label="Recommended homes"><div class="mq-track">${cards}${list.length>2?cards:""}</div></div></section>`}
+ <div class="mqwrap"><button type="button" class="mqarr mqprev" aria-label="Previous homes"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div class="marquee" id="mq" tabindex="0" aria-label="Recommended homes"><div class="mq-track">${cards}${list.length>2?cards:""}</div></div><button type="button" class="mqarr mqnext" aria-label="More homes"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></section>`}
 /** Moves the strip left to right. Stops on hover, touch or focus; drag with the mouse to browse; click a home to open it. */
-function bindMarquee(root){const mq=root&&root.querySelector("#mq");if(!mq)return;const tr=mq.querySelector(".mq-track");
+function bindMarquee(root){const mq=root&&root.querySelector("#mq");if(!mq)return;
+ // v8.4: arrows step one home left or right. The strip pauses for a few seconds so the person can look.
+ root.querySelectorAll(".mqarr").forEach(b=>b.onclick=()=>{const c=mq.querySelector(".mq-card"),step=c?c.getBoundingClientRect().width+14:280;mq.dispatchEvent(new Event("mouseenter"));
+  const hw=mq.querySelector(".mq-track").scrollWidth/2;let x=mq.scrollLeft+(b.classList.contains("mqprev")?-step:step);if(hw>0){if(x<=0){mq.scrollLeft+=hw;x+=hw}else if(x>=hw*1.5){mq.scrollLeft-=hw;x-=hw}}mq.scrollTo?mq.scrollTo({left:x,behavior:"smooth"}):(mq.scrollLeft=x);clearTimeout(mq._arr);mq._arr=setTimeout(()=>mq.dispatchEvent(new Event("mouseleave")),4000)});const tr=mq.querySelector(".mq-track");
  const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;let paused=reduce,drag=null,moved=false,resume;
  const half=()=>tr.scrollWidth/2;
  requestAnimationFrame(()=>{if(tr.children.length>2)mq.scrollLeft=half()});
@@ -659,27 +670,28 @@ function authView(mode){
  <button class="pill abtn" id="ap">${A}<span>Continue with Apple</span></button>
  <p class="note" style="margin:6px 0 0">${mode==="up"?"We'll ask you to confirm your email before you apply, save or list. ":""}New accounts start as tenants. Apply to become a landlord or agent from your account.</p>
  </div>
- <section class="about-rez about-head">
-  
+ <section class="authintro">
+  <div class="authimg" role="img" aria-label="A family home listed on REZ"></div>
   <h1>Find a home. Fill your property. Earn by verifying.</h1>
-  <p class="lead">REZ Homes lists rooms, boarding houses, family homes, shops and land across all ten provinces of Zambia. Browsing is free.</p>
- </section>
- <section class="about-more">
+  <p class="lead">REZ Homes lists rooms, boarding houses, family homes, shops and land across all ten provinces of Zambia. Browsing is free, and every listing shows the rent, deposit and what the landlord asks for.</p>
   <ul class="howlist">${GOALS.map(g=>`<li><div><h3>${esc(g[0])}</h3><p>${esc(g[1])}</p></div></li>`).join("")}</ul>
-  <h3>One account, three ways to use it</h3>
-  <div class="rolecards">
-   <div><b>Tenant</b><p>Everyone starts here. Browse, save homes and apply to landlords.</p></div>
-   <div><b>Landlord</b><p>List houses, rooms, shops and more from ${K(plan("starter").price)} a month (${K(plan("landlord").price)} for up to five, ${K(plan("pro").price)} unlimited and featured). Boosts from ${K(CFG.BOOST.week)} a week.</p></div>
-   <div><b>Agent</b><p>Inspect properties near you, upload photos and earn points toward your pay when REZ verifies them. You get a REZ ID card, a reflector vest and REZ gear.</p></div>
-  </div>
-  <p class="note">Each property is verified once a year for ${K(CFG.VERIFICATION_FEE)}. Verified listings carry the <span class="tag v vb" style="position:static;display:inline-block">Verified</span> badge.</p>
+  <p class="note" style="margin:0">Everyone starts as a tenant. Landlords list from ${K(plan("starter").price)} a month, and agents apply from their account.</p>
  </section></div>`;
  $("#mode").onclick=e=>{const b=e.target.closest("button");if(b)authView(b.dataset.m)};
- $("#auth").onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));try{mode==="up"?DB.signUp({...d,role:"tenant"}):DB.signIn(d.email,d.password);toast("Welcome!");afterSignIn()}catch(x){$("#err").textContent=x.message}};
+ $("#auth").onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));try{mode==="up"?DB.signUp({...d,role:"tenant"}):DB.signIn(d.email,d.password);toast("Welcome!");afterSignIn()}catch(x){$("#err").textContent=x.message;demoHelp(d.email)}};
  // Google and Apple sign-in are stand-ins until Supabase Auth is connected. Their emails count as confirmed.
  $("#g").onclick=()=>{const email="google.user."+Date.now()+"@example.com";try{DB.signUp({name:"Google User",email,password:"",role:"tenant",google:true});toast("Welcome!");afterSignIn()}catch(x){$("#err").textContent=x.message}};
  $("#ap").onclick=()=>{const email="apple.user."+Date.now()+"@privaterelay.example.com";try{DB.signUp({name:"Apple User",email,password:"",role:"tenant",apple:true});toast("Welcome!");afterSignIn()}catch(x){$("#err").textContent=x.message}};
 }
+/** v8.4: a demo email that won't sign in gets a plain reason and a way in. Demo accounts have no password until the
+ person sets one (Account > Change password), and they only exist on the preview. */
+function demoHelp(email){const m=String(email||"").trim().toLowerCase().match(/^(admin|tenant|landlord|agent)@demo\.rezhomes$/);const box=$("#demohelp");if(box)box.remove();if(!m)return;
+ const role=m[1],err=$("#err");if(!err)return;
+ if(!CFG.DEMO_LOGINS){err.insertAdjacentHTML("afterend",`<p class="note" id="demohelp" style="margin:0">Demo accounts work only on the preview: <a class="textlink" href="preview/#/demo">open the demo accounts</a>.</p>`);return}
+ const u=DB.userById("demo-"+role),own=u&&u.pwChangedAt;
+ err.textContent=own?"That password doesn't match the one set for this demo account.":"This demo account has no password yet.";
+ err.insertAdjacentHTML("afterend",`<div id="demohelp" class="demohelp"><button type="button" class="pill pill-green" id="demogo">Open the ${role} demo account</button><p class="note" style="margin:0">Then set your own password under Account, Change password, if you want to sign in with it next time.</p></div>`);
+ $("#demogo").onclick=()=>{try{DB.demoSignIn(role);toast("Signed in as the "+role+" demo");location.hash=role==="admin"?"#/admin":"#/account?role="+role}catch(e){toast(e.message)}}}
 /** After signing in, carry on where the person was going (e.g. a referral code they scanned). */
 function afterSignIn(){const ref=sessionGet("rez_pendingRef");if(ref&&location.hash.indexOf("role=landlord")<0){location.hash="#/account?role=landlord";return}route()}
 const sessionGet=k=>{try{return sessionStorage.getItem(k)}catch(e){return null}}, sessionSet=(k,v)=>{try{v==null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch(e){}};
@@ -1179,7 +1191,7 @@ function detailsView(){const u=DB.user();if(!u)return authView("in");if(!DB.isVe
  const k=u.kyc||{},ph=k.phones||[],rf=k.referees||[],two=forRole==="landlord"||forRole==="agent";let photo=null,idType=k.idType||"nrc";
  app.innerHTML=`<div class="fade widepage" style="padding-top:16px"><a href="#/account" class="note">← Account</a><h1 class="pagetitle">Your details</h1>
  <p class="note" style="margin:0 0 14px">REZ checks these before you rent a home${two?`, list as a landlord or work as an agent`:""}. Only REZ staff see your ID, phone numbers and referees.</p>
- <form class="f card box kycform" id="kyc">
+ <div class="split"><form class="f card box kycform" id="kyc">
   <h3>About you</h3>
   <div class="kycphoto">${avatar(u,88)}<label class="fl2"><span>Your photo (a clear photo of your face)</span><input type="file" id="kph" accept="image/*"></label></div>
   <label class="fl2"><span>Full names (as on your ID)</span><input name="fullName" required value="${esc(k.fullName||u.name||"")}" autocomplete="name"></label>
@@ -1202,7 +1214,9 @@ function detailsView(){const u=DB.user();if(!u)return authView("in");if(!DB.isVe
   <p class="note" style="margin:0">For now the ID photos stay on your phone or computer. REZ checks the ID in person.</p>
   <p class="note" id="kerr" style="color:#c33;margin:0"></p>
   <button class="pill pill-green">Save my details</button>
- </form></div>`;
+ </form>
+ <aside class="side"><div class="card box"><h3>Why REZ asks</h3><p class="note" style="margin:0">Landlords rent to people they can reach and trust. Your ID, referees and an emergency way to reach you protect them and you. Only REZ staff see these details.</p></div>
+ <div class="card box"><h3>Still to add</h3>${(m=>m.length?`<ul class="checklist">${m.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:`<p class="note" style="margin:0">Nothing. Your details are complete.</p>`)(DB.kycMissing(u,forRole))}</div></aside></div></div>`;
  $("#kidt").onclick=e=>{const b=e.target.closest("button");if(!b)return;idType=b.dataset.v;$("#kidt").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b));$("#kidl").textContent=(idType==="passport"?"Passport":"NRC")+" number"};
  $("#kph").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{photo=await compressAvatar(f);app.querySelector(".kycphoto .avatar,.kycphoto .av")?.replaceWith(Object.assign(document.createElement("img"),{src:photo,className:"avatar",width:88,height:88}))}catch(x){toast("That photo couldn't be read")}};
  $("#kyc").onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target)),ff=$("#kidf").files[0],fb=$("#kidb").files[0];
@@ -1261,7 +1275,6 @@ function demoView(){if(!CFG.DEMO_LOGINS){app.innerHTML=`<div class="card box" st
  <p class="note">To sign in with email and password too, open the account here, then go to Account and choose Change password.</p></div>`;
  app.querySelectorAll("[data-demo]").forEach(b=>b.onclick=()=>{try{const u=DB.demoSignIn(b.dataset.demo);toast("Signed in as "+u.name);location.hash=b.dataset.demo==="admin"?"#/admin":"#/account?role="+b.dataset.demo}catch(x){toast(x.message)}})}
 
-if(CFG.DEMO_LOGINS){const fw=document.querySelector("footer .wrap");if(fw)fw.insertAdjacentHTML("beforeend",` · <a href="#/demo">Demo accounts</a>`)}
 // v8.1: back and forward behave like any website. Every page is its own history entry; going back returns to the
 // same place on the page (and the same filters on Home). A new page opens at the top.
 const NAV={pos:{},seq:0,first:0};
