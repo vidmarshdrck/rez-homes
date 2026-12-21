@@ -3,7 +3,14 @@
 // (see ../supabase/README.md for the table-by-table mapping). The UI only calls DB.*.
 const DB=(()=>{
 const C=window.REZ_CONFIG, DAY=864e5;
-const K=k=>"rez_"+k, get=(k,d)=>{try{return JSON.parse(localStorage.getItem(K(k)))??d}catch(e){return d}}, set=(k,v)=>localStorage.setItem(K(k),JSON.stringify(v));
+// v8: if this browser blocks storage, keep data in memory for the visit instead of breaking. A storage-full error still
+// reaches the caller (e.g. too many photos). window.REZ_SYNC, when present (the preview), also saves each change online.
+const LS=(()=>{try{const t="rez__t";localStorage.setItem(t,"1");localStorage.removeItem(t);return localStorage}catch(e){return null}})(),MEM={};
+const rawGet=k=>LS?LS.getItem(k):(k in MEM?MEM[k]:null), rawSet=(k,v)=>{if(LS)LS.setItem(k,v);else MEM[k]=v};
+window.REZ_STORE={get:rawGet,set:rawSet,keys:()=>LS?Object.keys(LS):Object.keys(MEM)}; // used by the preview's online save
+// STORAGE_PREFIX keeps the web preview (/preview/) apart from the live site in the same browser.
+const PFX=C.STORAGE_PREFIX||"rez_",K=k=>PFX+k, get=(k,d)=>{try{const v=rawGet(K(k));return v==null?d:(JSON.parse(v)??d)}catch(e){return d}},
+ set=(k,v)=>{const s=JSON.stringify(v);rawSet(K(k),s);if(window.REZ_SYNC)try{window.REZ_SYNC.changed(K(k),s)}catch(e){}};
 const uid=()=>Math.random().toString(36).slice(2,10);
 const now=()=>Date.now()+get("clock",0); // demo clock offset (admin can advance it to test expiry)
 const SAMPLE=[
@@ -70,9 +77,12 @@ const DEMO_USERS=[
  {id:"demo-tenant",name:"Bwalya Tenant",email:"tenant@demo.rezhomes",role:"tenant",roles:["tenant"],phone:"+260970000102",profile:{occupation:"student",institution:"Copperbelt University",fromTown:"Kitwe",household:"single",adults:1,children:0}},
  {id:"demo-landlord",name:"Chileshe Landlord",email:"landlord@demo.rezhomes",role:"landlord",roles:["tenant","landlord"],phone:"+260970000103",plan:"landlord"},
  {id:"demo-agent",name:"Mwila Agent",email:"agent@demo.rezhomes",role:"agent",roles:["tenant","agent"],phone:"+260970000104",agentId:"REZ-AG-DEMO01"}];
+// A plain initials picture for demo accounts, so their details count as complete.
+const initialsPhoto=(n,c)=>"data:image/svg+xml;utf8,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" rx="80" fill="${c||"#0B8A4A"}"/><text x="80" y="98" font-family="Arial,sans-serif" font-size="56" font-weight="700" fill="#fff" text-anchor="middle">${String(n||"?").split(" ").map(w=>w[0]).join("").slice(0,2).toUpperCase()}</text></svg>`);
+const demoKyc=d=>({fullName:d.name,address1:"Plot 1, Demo Road, Kitwe",address2:"Plot 2, Demo Close, Ndola",phones:[d.phone,d.phone.replace(/1(\d\d)$/,"2$1")],whatsapp:d.phone,referees:[{name:"Demo Referee",phone:"+260970000199"}],idType:"nrc",idNumber:"000000/00/1",idFront:"id-front.jpg",idBack:"id-back.jpg"});
 function ensureDemoSeed(){if(!C.DEMO_LOGINS)return;const n=now(),DAY=864e5;let us=get("users",[]);const pw=C.DEMO_PASSWORD||("demo-"+uid()+uid());
- DEMO_USERS.forEach(d=>{const ex=us.find(u=>u.id===d.id);if(ex){if(C.DEMO_PASSWORD&&ex.password!==C.DEMO_PASSWORD)ex.password=C.DEMO_PASSWORD;return}
-  const u={...d,password:pw,demo:true,google:false,emailVerified:true,plan:d.plan||"starter",subPaidUntil:d.plan?n+30*DAY:0,saved:[],trips:[],meets:{},created:n-7*DAY};
+ DEMO_USERS.forEach(d=>{const ex=us.find(u=>u.id===d.id);if(ex){if(C.DEMO_PASSWORD&&!ex.pwChangedAt&&ex.password!==C.DEMO_PASSWORD)ex.password=C.DEMO_PASSWORD;if(!ex.kyc)ex.kyc=demoKyc(d);if(!ex.photo)ex.photo=initialsPhoto(d.name);return}
+  const u={...d,password:pw,demo:true,google:false,emailVerified:true,kyc:demoKyc(d),photo:initialsPhoto(d.name),plan:d.plan||"starter",subPaidUntil:d.plan?n+30*DAY:0,saved:[],trips:[],meets:{},created:n-7*DAY};
   if(d.id==="demo-agent"){const ll=[-12.81,28.21];u.agent={status:"approved",email:d.email,nrc:"",experienceYears:4,experience:"Demo agent based in Kitwe",licenceType:"none",docs:[{id:"ddemo",name:"ID.jpg",kind:"id_document",size:0,uploadedAt:n}],baseCity:"Kitwe",areas:["Kitwe","Ndola","Chingola"],availability:["Saturdays"],lat:ll[0],lng:ll[1],locSource:"city",agreementAt:n,agreementVersion:C.AGENT_AGREEMENT_VERSION,submittedAt:n-7*DAY,reviewedAt:n-6*DAY,reviewedBy:"Mutale Admin",kit:{status:"collected",items:C.AGENT_KIT||[]}}}
   us.push(u)});
  set("users",us);
@@ -91,6 +101,7 @@ const subActive=u=>!!u&&(u.subPaidUntil||0)>now();
 const raw=()=>get("listings",[]);
 // Lifecycle status (computed): draft | verification | rejected | unpaid (verified, first month not paid) | active | occupied | expired
 function status(l){
+ if(l.removed)return"removed";
  if(l.sample)return"active";
  if(l.vstatus==="draft")return"draft";
  if(l.vstatus==="rejected")return"rejected";
@@ -110,7 +121,17 @@ const activeCount=ownerId=>listings().filter(l=>l.owner===ownerId&&l.status==="a
 // ----- v4 helpers -----
 const CITYLL={Lusaka:[-15.4167,28.2833],Ndola:[-12.96,28.64],Kitwe:[-12.81,28.21],Kabwe:[-14.44,28.45],Livingstone:[-17.85,25.86],Chingola:[-12.53,27.85],Kasama:[-10.21,31.18],Choma:[-16.81,26.98],Chipata:[-13.63,32.65],Mongu:[-15.25,23.13],Solwezi:[-12.17,26.39],Mansa:[-11.2,28.89],Chinsali:[-10.55,32.07]};
 // v7: agent pay = size base + travel beyond the free walking distance.
-function agentPay(a,l){const P=C.AGENT_PAY||{size:{small:100,medium:150,large:250},freeKm:2,perKm:10,maxTravel:200};const band=(C.SIZE_BY_TYPE||{})[l&&l.type]||"medium";const d=km(a,l);const travel=d>=9999?0:Math.min(P.maxTravel,Math.max(0,Math.ceil(d-P.freeKm))*P.perKm);return{band,base:P.size[band],travel,km:d,total:P.size[band]+travel}}
+// v8: agents earn points. Inspection points depend on the property's size plus travel beyond the free walking distance.
+// Admin sets the numbers and what one point is worth in kwacha (Admin > Targets and points).
+const POINTS_DEFAULT={inspection:{small:10,medium:15,large:25},freeKm:2,perKm:1,maxTravel:20,referral:20,kwachaPerPoint:10};
+const pointsCfg=()=>{const s=get("pointsCfg",null)||{};return{...POINTS_DEFAULT,...s,inspection:{...POINTS_DEFAULT.inspection,...(s.inspection||{})}}};
+function agentPay(a,l){const P=pointsCfg(),band=(C.SIZE_BY_TYPE||{})[l&&l.type]||"medium",d=km(a,l);const tp=d>=9999?0:Math.min(P.maxTravel,Math.max(0,Math.ceil(d-P.freeKm))*P.perKm);
+ const bp=P.inspection[band],points=bp+tp,k=P.kwachaPerPoint;return{band,basePoints:bp,travelPoints:tp,points,km:d,base:bp*k,travel:tp*k,total:points*k}}
+function addPoints(agentId,pts,reason,extra){if(!pts)return;set("points",[...get("points",[]),{id:"pt"+uid(),agentId,pts:+pts,reason,at:now(),...(extra||{})}])}
+// A referral code becomes points once the listing it was used on passes inspection (once per code).
+function creditReferral(lid){const l=raw().find(x=>x.id===lid);if(!l||!l.refCode)return;const rs=get("referrals",[]),r=rs.find(x=>x.code===l.refCode);if(!r||r.credited)return;
+ r.credited=now();set("referrals",rs);addPoints(r.agentId,pointsCfg().referral,"Referral: "+(l.title||""),{code:r.code,listingId:lid});
+ notify(r.agentId,"referral_points",{},"#/account?role=agent",{title:"Referral points added",body:`${pointsCfg().referral} points for ${l.title}.`})}
 const km=(a,b)=>{if(!a||!b||a.lat==null||b.lat==null)return 9999;const r=x=>x*Math.PI/180,dl=r(b.lat-a.lat),dg=r(b.lng-a.lng),h=Math.sin(dl/2)**2+Math.cos(r(a.lat))*Math.cos(r(b.lat))*Math.sin(dg/2)**2;return 12742*Math.asin(Math.sqrt(h))};
 const ACTIVE_T=["open","offered","accepted","submitted"];
 // One live task per listing that needs an inspection: fee recorded (or no fee due) and not yet inspected, or annual re-verification paid.
@@ -177,7 +198,7 @@ const DB={
  submitForVerification(id){const l=listing(id);const need=feeRequired(l.owner)&&!l.feePaid;upd(id,{vstatus:"awaiting_payment",payConfirmed:!need,submittedAt:now()});log(id,need?`Submitted. Verification fee K${C.VERIFICATION_FEE} due.`:"Submitted. No verification fee due; awaiting inspection booking.")},
  // ----- staff: verification -----
  scheduleInspection(id,{date,inspector}){closeTasks(id,"handled_by_staff");upd(id,{vstatus:"inspection_scheduled",inspection:{...(listing(id).inspection||{}),scheduledFor:date,inspector}});log(id,`Inspection scheduled for ${date} with ${inspector}.`)},
- completeInspection(id,{result,inspector,date,notes,photos,checks},viaTask){if(!viaTask)closeTasks(id,"handled_by_staff",["open","offered","accepted"]);const ok=result==="verified";upd(id,x=>({vstatus:ok?"verified":"rejected",everVerified:x.everVerified||ok,flagReverify:false,hidden:ok?false:x.hidden,verifiedAt:ok?now():x.verifiedAt,verifiedUntil:ok?now()+C.VERIFICATION_PERIOD_DAYS*DAY:x.verifiedUntil,renewalPaid:false,inspection:{...(x.inspection||{}),inspector,date,notes,photos:photos||[],checks:checks||null,result,recordedAt:now()}}));log(id,`Inspection ${ok?"passed: Verified":"failed: Rejected"} by ${inspector} on ${date}. ${notes||""}`)},
+ completeInspection(id,{result,inspector,date,notes,photos,checks},viaTask){if(!viaTask)closeTasks(id,"handled_by_staff",["open","offered","accepted"]);const ok=result==="verified";upd(id,x=>({vstatus:ok?"verified":"rejected",everVerified:x.everVerified||ok,flagReverify:false,hidden:ok?false:x.hidden,verifiedAt:ok?now():x.verifiedAt,verifiedUntil:ok?now()+C.VERIFICATION_PERIOD_DAYS*DAY:x.verifiedUntil,renewalPaid:false,inspection:{...(x.inspection||{}),inspector,date,notes,photos:photos||[],checks:checks||null,result,recordedAt:now()}}));log(id,`Inspection ${ok?"passed: Verified":"failed: Rejected"} by ${inspector} on ${date}. ${notes||""}`);if(ok)creditReferral(id)},
  flagReverify(id,reason){upd(id,{flagReverify:true});log(id,"Flagged for re-verification: "+reason)},
  // ----- lifecycle -----
  markOccupied(id,by){upd(id,{hidden:true,occupiedSince:now(),leavingDate:null,hiddenBy:by});log(id,`Marked occupied (hidden) by ${by}.`)},
@@ -226,14 +247,23 @@ const DB={
  viewlog:()=>get("viewlog",[]),
  // ----- accounts -----
  users, userById,
- user:()=>get("session",null)&&userById(get("session")),
- signUp({name,email,password,role,google,apple,phone}){const us=users();if(us.find(u=>u.email===email))throw Error("An account with this email already exists");const roles=["tenant"];const viaProvider=!!(google||apple);const u={id:uid(),name,email,password,role:"tenant",roles,phone:phone||"",google:!!google,apple:!!apple,emailVerified:viaProvider,verifyCode:viaProvider?null:String(100000+Math.floor(Math.random()*900000)),plan:"starter",subPaidUntil:0,saved:[],trips:[],meets:{},created:now()};us.push(u);set("users",us);set("session",u.id);return u},
+ user:()=>{const id=get("session",null),u=id&&userById(id);return u&&!u.locked?u:null},
+ signUp({name,email,password,role,google,apple,phone}){email=String(email||"").trim().toLowerCase();const us=users();const viaP=!!(google||apple);
+  if(!viaP&&String(password||"").length<8)throw Error("Use a password of at least 8 characters");
+  const pre=us.find(u=>(u.email||"").toLowerCase()===email);
+  // v8: REZ staff can open an account for someone. That person claims it by signing up with the same email.
+  if(pre&&pre.createdByAdmin&&!pre.password){const code=viaP?null:String(100000+Math.floor(Math.random()*900000));DB.updateUser({password,name:pre.name||name,phone:pre.phone||phone||"",google:!!google,apple:!!apple,emailVerified:viaP,verifyCode:code,claimedAt:now()},pre.id);set("session",pre.id);return userById(pre.id)}
+  if(pre)throw Error("An account with this email already exists");const roles=["tenant"];const viaProvider=!!(google||apple);const u={id:uid(),name,email,password,role:"tenant",roles,phone:phone||"",google:!!google,apple:!!apple,emailVerified:viaProvider,verifyCode:viaProvider?null:String(100000+Math.floor(Math.random()*900000)),plan:"starter",subPaidUntil:0,saved:[],trips:[],meets:{},created:now()};us.push(u);set("users",us);set("session",u.id);return u},
  // v7: email sign-ups confirm their email with a 6-digit code. Google and Apple accounts are already confirmed.
  isVerified:u=>!!u&&u.emailVerified!==false,
  resendCode(){const u=DB.user();if(!u)throw Error("Sign in first");const c=String(100000+Math.floor(Math.random()*900000));DB.updateUser({verifyCode:c,codeSentAt:now()});return c},
  verifyEmail(code){const u=DB.user();if(!u)throw Error("Sign in first");if(String(code).trim()!==String(u.verifyCode))throw Error("That code doesn't match. Check the email and try again.");DB.updateUser({emailVerified:true,verifyCode:null,verifiedAt:now()});return true},
- signIn(email,password){const u=users().find(u=>u.email===email&&u.password===password);if(!u)throw Error("Wrong email or password");set("session",u.id);return u},
- signOut(){localStorage.removeItem(K("session"))},
+ signIn(email,password){email=String(email||"").trim().toLowerCase();const u=users().find(u=>(u.email||"").toLowerCase()===email&&u.password&&u.password===password);if(!u)throw Error("Wrong email or password");
+  if(u.locked)throw Error("This account is locked. Contact REZ customer service on WhatsApp.");set("session",u.id);return u},
+ /** v8: change your own password (8+ characters). */
+ changePassword(oldPw,newPw){const u=DB.user();if(!u)throw Error("Sign in first");if(u.password&&!u.demo&&u.password!==oldPw)throw Error("Your current password doesn't match");
+  if(String(newPw||"").length<8)throw Error("Use a password of at least 8 characters");DB.updateUser({password:newPw,pwChangedAt:now()})},
+ signOut(){set("session",null)},
  updateUser(p,id){const s=id||get("session");set("users",users().map(u=>u.id===s?{...u,...p}:u))},
  /** v7: opens a demo account from the sign-in page (preview only, REZ_CONFIG.DEMO_LOGINS). */
  demoSignIn(role){if(!C.DEMO_LOGINS)throw Error("Demo accounts are switched off");ensureDemoSeed();const u=userById("demo-"+role);if(!u)throw Error("No demo account for "+role);set("session",u.id);return u},
@@ -255,7 +285,7 @@ const DB={
    phone:u.showPhone&&(roles.includes("landlord")||roles.includes("agent"))?u.phone||"":"",listings:listings().filter(l=>l.owner===id&&l.status==="active")}},
  // ----- v7.3: ratings, past tenants and the safety record of a home -----
  // Only tenants whose application the landlord accepted can rate a home and its landlord, once per home.
- reviews:lid=>get("reviews",[]).filter(r=>!lid||r.listingId===lid).sort((a,b)=>b.created-a.created),
+ reviews:lid=>get("reviews",[]).filter(r=>!r.hidden&&(!lid||r.listingId===lid)).sort((a,b)=>b.created-a.created),
  canReview(lid){const u=DB.user();if(!u)return false;const lived=get("apps",[]).some(a=>a.listingId===lid&&a.tenant===u.id&&a.status==="Accepted");return lived&&!get("reviews",[]).some(r=>r.listingId===lid&&r.tenantId===u.id)},
  addReview({listingId,homeStars,landlordStars,comment,livedFrom,livedTo}){const u=DB.user(),l=listing(listingId);if(!u||!l)throw Error("Sign in first");if(!DB.canReview(listingId))throw Error("Only tenants the landlord accepted can rate this home, once");
   const h=+homeStars,ll=+landlordStars;if(!(h>=1&&h<=5)||!(ll>=1&&ll<=5))throw Error("Pick 1 to 5 stars for the home and the landlord");
@@ -263,7 +293,7 @@ const DB={
   notify(l.owner,"review_new",{},"#/l/"+listingId,{title:"New rating on "+l.title,body:`${h}★ for the home, ${ll}★ for you as landlord.`})},
  rating(rows,key){const n=rows.length;return{count:n,avg:n?Math.round(10*rows.reduce((a,r)=>a+r[key],0)/n)/10:0}},
  listingRating(lid){return DB.rating(DB.reviews(lid),"homeStars")},
- landlordRating(ownerId){return DB.rating(get("reviews",[]).filter(r=>r.landlordId===ownerId),"landlordStars")},
+ landlordRating(ownerId){return DB.rating(get("reviews",[]).filter(r=>!r.hidden&&r.landlordId===ownerId),"landlordStars")},
  // People who have lived here through REZ: accepted applications plus anyone who left a rating.
  pastTenants(lid){const s=new Set(get("apps",[]).filter(a=>a.listingId===lid&&a.status==="Accepted").map(a=>a.tenant));get("reviews",[]).filter(r=>r.listingId===lid).forEach(r=>s.add(r.tenantId));return s.size},
  // Safety incidents (fire, break-in, flooding, structural damage, injury). Anyone signed in can report; REZ checks before it shows publicly.
@@ -341,11 +371,83 @@ const DB={
   if(decision==="return"){updTask(tid,{status:"accepted",staffNote:note||"Please redo",returnedAt:now()});log(t.listingId,`Report sent back to ${a.name}: ${note||""}`,by);return}
   const r=t.report;DB.completeInspection(t.listingId,{result:r.recommendation==="pass"?"verified":"rejected",inspector:a.name+" (REZ field agent)",date:r.visitedAt||t.visitDate,notes:r.notes,photos:r.photos||[],checks:r.checks},true);
   updTask(tid,{status:"approved",reviewedBy:by,reviewedAt:now(),staffNote:note||""});
-  set("commissions",[...get("commissions",[]),{id:uid(),agentId:t.agentId,taskId:tid,listingId:t.listingId,amount:t.commission,status:"pending",created:now()}]);
+  const lst=listing(t.listingId),pp=agentPay(a.agent,lst);
+  set("commissions",[...get("commissions",[]),{id:uid(),agentId:t.agentId,taskId:tid,listingId:t.listingId,amount:t.commission,points:pp.points,status:"pending",created:now()}]);
+  addPoints(t.agentId,pp.points,"Inspection: "+(lst.title||""),{taskId:tid,listingId:t.listingId});
   log(t.listingId,`Report approved by ${by}. Commission owed to ${a.name}; payout pending.`,by)},
  commissions:aid=>get("commissions",[]).filter(c=>!aid||c.agentId===aid),
  // MOCK: records that a payout happened outside the site. No money moves; real payouts stay disabled until Boaz and the lawyer sign off.
  markCommissionPaid(id,{ref,by}){if(!ref)throw Error("Payout reference required");set("commissions",get("commissions",[]).map(c=>c.id===id?{...c,status:"paid",payoutRef:ref,paidAt:now(),paidBy:by,mock:true}:c))},
+ // ----- v8: your details (full names, addresses, phones, WhatsApp, referees, ID front and back, photo) -----
+ // Landlords and agents give 2 personal phone numbers; tenants 1 or 2. Everyone gives 1 WhatsApp number and 1 or 2 referees.
+ // ID scans stay on this device: only the file names are saved, like the role application.
+ saveKyc(k){const u=DB.user();if(!u)throw Error("Sign in first");const t=s=>String(s||"").trim();
+  const phones=(k.phones||[]).map(t).filter(Boolean),refs=(k.referees||[]).map(r=>({name:t(r.name),phone:t(r.phone)})).filter(r=>r.name||r.phone);
+  if(refs.some(r=>!r.name||!r.phone))throw Error("Give each referee a name and a phone number");
+  const kyc={...(u.kyc||{}),fullName:t(k.fullName),address1:t(k.address1),address2:t(k.address2),phones:phones.slice(0,2),whatsapp:t(k.whatsapp),referees:refs.slice(0,2),
+   idType:k.idType==="passport"?"passport":"nrc",idNumber:t(k.idNumber),idFront:k.idFront||(u.kyc||{}).idFront||"",idBack:k.idBack||(u.kyc||{}).idBack||"",updated:now()};
+  DB.updateUser({kyc,name:kyc.fullName||u.name,phone:phones[0]||u.phone||"",...(k.photo?{photo:k.photo}:{})});return kyc},
+ /** What is still missing from someone's details for a role. Empty list = complete. */
+ kycMissing(u,role){u=u||DB.user();if(!u)return["Sign in"];const k=u.kyc||{},m=[];const two=role==="landlord"||role==="agent";
+  if(!k.fullName||k.fullName.split(/\s+/).length<2)m.push("Full names (first and last)");
+  if(!k.address1)m.push("Primary address");if(!k.address2)m.push("Secondary address");
+  const ph=(k.phones||[]).filter(Boolean);if(ph.length<(two?2:1))m.push(two?"2 personal phone numbers":"A personal phone number");
+  if(!k.whatsapp)m.push("WhatsApp number");if(!(k.referees||[]).length)m.push("At least 1 referee");
+  if(!k.idNumber)m.push((k.idType==="passport"?"Passport":"NRC")+" number");if(!k.idFront||!k.idBack)m.push("Photos of the ID, front and back");
+  if(!u.photo)m.push("Your photo");if(u.emailVerified===false)m.push("Confirmed email");return m},
+ // ----- v8: landlord tools -----
+ // Visits: someone opened directions to the home or booked a viewing with the landlord.
+ trackVisit(id,kind){set("visits",[...get("visits",[]).slice(-3000),{id,kind,at:now()}])},
+ visits:id=>get("visits",[]).filter(v=>v.id===id).length+get("apps",[]).filter(a=>a.listingId===id&&a.viewingAt).length,
+ // Boarding house register: owner and REZ only. At least 2 emergency contacts (guardians preferred); every number different.
+ occupants:lid=>{const me=DB.user(),l=listing(lid);if(!me||!l||(l.owner!==me.id&&!isStaffU(me)))return[];return get("occupants",[]).filter(o=>o.listingId===lid)},
+ addOccupant(lid,o){const me=DB.user(),l=listing(lid);if(!me||!l||(l.owner!==me.id&&!isStaffU(me)))throw Error("Only the landlord can add occupants");const t=s=>String(s||"").trim(),dig=s=>t(s).replace(/\D/g,"").replace(/^260/,"0");
+  const em=(o.emergency||[]).map(e=>({name:t(e.name),relation:t(e.relation),phone:t(e.phone)})).filter(e=>e.name||e.phone);
+  if(!t(o.name))throw Error("Add the occupant's full name");if(!t(o.nrc))throw Error("Add the occupant's NRC number");if(!t(o.whatsapp))throw Error("Add the occupant's WhatsApp number");
+  if(em.length<2||em.some(e=>!e.name||!e.phone))throw Error("Add at least 2 emergency contacts, each with a name and number");
+  const nums=[o.whatsapp,...em.map(e=>e.phone)].map(dig);if(new Set(nums).size!==nums.length)throw Error("Each phone number must be different");
+  const n={id:"oc"+uid(),listingId:lid,name:t(o.name),nrc:t(o.nrc),whatsapp:t(o.whatsapp),room:t(o.room),emergency:em,added:now(),addedBy:me.id};set("occupants",[...get("occupants",[]),n]);return n},
+ removeOccupant(id){const o=get("occupants",[]).find(x=>x.id===id);if(!o)return;const me=DB.user(),l=listing(o.listingId);if(!me||!l||(l.owner!==me.id&&!isStaffU(me)))throw Error("Only the landlord can change the register");set("occupants",get("occupants",[]).filter(x=>x.id!==id))},
+ // ----- v8: agent referral codes, targets and points -----
+ pointsCfg, setPointsCfg(c){staffOnly();const n=x=>Math.max(0,Math.round(+x||0));set("pointsCfg",{inspection:{small:n(c.small),medium:n(c.medium),large:n(c.large)},freeKm:n(c.freeKm),perKm:n(c.perKm),maxTravel:n(c.maxTravel),referral:n(c.referral),kwachaPerPoint:n(c.kwachaPerPoint)})},
+ points:aid=>get("points",[]).filter(p=>!aid||p.agentId===aid).sort((a,b)=>b.at-a.at),
+ pointsTotal:aid=>get("points",[]).filter(p=>p.agentId===aid).reduce((a,p)=>a+p.pts,0),
+ addPoints(aid,pts,reason){staffOnly(aid);addPoints(aid,Math.round(+pts||0),reason||"Adjusted by REZ")},
+ /** One unique code per new listing. The agent gives it to the landlord (or shows the QR); the landlord enters it on the listing. */
+ newReferral(note){const u=DB.user();if(!u||!(u.roles||[]).includes("agent"))throw Error("Only REZ agents have referral codes");const rs=get("referrals",[]);let code;
+  do{code="RZ-"+Math.random().toString(36).slice(2,7).toUpperCase()}while(rs.some(r=>r.code===code));const r={code,agentId:u.id,note:String(note||"").trim().slice(0,80),created:now(),listingId:null,usedAt:null,credited:null};set("referrals",[...rs,r]);return r},
+ referrals:aid=>get("referrals",[]).filter(r=>!aid||r.agentId===aid).sort((a,b)=>b.created-a.created),
+ referral:code=>get("referrals",[]).find(r=>r.code===String(code||"").trim().toUpperCase()),
+ useReferral(code,lid){const rs=get("referrals",[]),r=rs.find(x=>x.code===String(code||"").trim().toUpperCase());if(!r)throw Error("That referral code isn't valid");if(r.listingId&&r.listingId!==lid)throw Error("That referral code was already used on another listing");
+  if(listing(lid)&&listing(lid).owner===r.agentId)throw Error("Agents can't use their own code on their own listing");r.listingId=lid;r.usedAt=now();set("referrals",rs);upd(lid,{refCode:r.code});return r},
+ targets:aid=>get("targets",[]).filter(t=>!aid||t.agentId===aid||t.agentId==="all").sort((a,b)=>(a.due||"").localeCompare(b.due||"")),
+ setTarget(t){const me=staffOnly();const n={id:t.id||"tg"+uid(),agentId:t.agentId||"all",title:String(t.title||"").trim(),kind:t.kind||"custom",goal:Math.max(1,+t.goal||1),due:t.due||"",points:Math.max(0,+t.points||0),created:now(),by:me.name,done:{}};
+  if(!n.title)throw Error("Give the target a name");set("targets",[...get("targets",[]).filter(x=>x.id!==n.id),n]);(n.agentId==="all"?DB.agents().map(a=>a.id):[n.agentId]).forEach(id=>notify(id,"target_new",{},"#/account?role=agent",{title:"New target from REZ",body:n.title}));return n},
+ removeTarget(id){staffOnly();set("targets",get("targets",[]).filter(t=>t.id!==id))},
+ /** Progress counts work done since the target was set: approved inspections, referred listings, or the agent's own tick for custom targets. */
+ targetProgress(t,aid){const since=t.created||0;if(t.kind==="inspections")return get("tasks",[]).filter(x=>x.agentId===aid&&x.status==="approved"&&(x.reviewedAt||0)>=since).length;
+  if(t.kind==="referrals")return get("referrals",[]).filter(r=>r.agentId===aid&&r.usedAt&&r.usedAt>=since).length;return(t.done||{})[aid]?t.goal:0},
+ markTargetDone(id){const u=DB.user();const ts=get("targets",[]),t=ts.find(x=>x.id===id);if(!t||!u)throw Error("Target not found");t.done=t.done||{};t.done[u.id]={at:now(),status:"claimed"};set("targets",ts);
+  users().filter(isStaffU).forEach(s=>notify(s.id,"target_claimed",{},"#/admin",{title:u.name+" marked a target done",body:t.title}))},
+ confirmTarget(id,aid,ok){const me=staffOnly(aid);const ts=get("targets",[]),t=ts.find(x=>x.id===id);if(!t||!(t.done||{})[aid])throw Error("Nothing to confirm");
+  if(ok){t.done[aid]={...t.done[aid],status:"confirmed",by:me.name,on:now()};if(t.points)addPoints(aid,t.points,"Target met: "+t.title,{targetId:id})}else delete t.done[aid];set("targets",ts);
+  notify(aid,"target_"+(ok?"ok":"no"),{},"#/account?role=agent",{title:ok?"Target confirmed":"Target sent back",body:t.title+(ok&&t.points?` · ${t.points} points`:"")})},
+ // ----- v8: admin: people, locks, accounts, listing removal, rating replies -----
+ lockUser(id,reason){const me=staffOnly(id);if(!String(reason||"").trim())throw Error("Give a reason");DB.updateUser({locked:true,lockReason:String(reason).trim(),lockedAt:now(),lockedBy:me.name},id)},
+ unlockUser(id){staffOnly(id);DB.updateUser({locked:false,lockReason:"",unlockedAt:now()},id)},
+ /** Admin opens an account without a password. The person claims it by signing up with the same email. */
+ createUser({name,email,phone,role}){const me=staffOnly();email=String(email||"").trim().toLowerCase();if(!String(name||"").trim()||!/^\S+@\S+\.\S+$/.test(email))throw Error("Add a name and a valid email");
+  if(users().some(u=>(u.email||"").toLowerCase()===email))throw Error("Someone already uses that email");const roles=role&&role!=="tenant"?["tenant",role]:["tenant"];
+  const u={id:uid(),name:String(name).trim(),email,password:"",phone:String(phone||"").trim(),role:role||"tenant",roles,createdByAdmin:true,createdBy:me.name,emailVerified:false,verifyCode:null,plan:"starter",subPaidUntil:0,saved:[],trips:[],meets:{},created:now()};
+  if(role==="agent")u.agent={status:"approved",email,docs:[],baseCity:"Lusaka",areas:["Lusaka"],availability:[],lat:CITYLL.Lusaka[0],lng:CITYLL.Lusaka[1],locSource:"city",agreementVersion:C.AGENT_AGREEMENT_VERSION,reviewedAt:now(),reviewedBy:me.name,kit:{status:"to_collect",items:C.AGENT_KIT||[]}};
+  set("users",[...users(),u]);if(role==="agent")try{issueCert(u.id,me)}catch(e){}return u},
+ removeListing(id,reason){const me=staffOnly();if(!String(reason||"").trim())throw Error("Tell the landlord why");const l=listing(id);if(!l||l.sample)throw Error("Sample listings can't be removed");
+  upd(id,{removed:true,removedReason:String(reason).trim(),removedAt:now(),removedBy:me.name});log(id,"Removed by REZ: "+reason,me.name);
+  notify(l.owner,"listing_removed",{},"#/account?role=landlord",{title:"REZ removed "+l.title,body:String(reason).trim()})},
+ restoreListing(id){const me=staffOnly();upd(id,{removed:false,removedReason:""});log(id,"Restored by REZ",me.name)},
+ reviewsAll:()=>get("reviews",[]).sort((a,b)=>b.created-a.created),
+ replyReview(id,text){const me=staffOnly();set("reviews",get("reviews",[]).map(r=>r.id===id?{...r,reply:String(text||"").trim().slice(0,400),replyBy:"REZ",replyAt:now()}:r))},
+ hideReview(id,hide){staffOnly();set("reviews",get("reviews",[]).map(r=>r.id===id?{...r,hidden:!!hide}:r))},
  advanceClock(days){set("clock",get("clock",0)+days*DAY)}, resetClock(){set("clock",0)}, clockOffset:()=>get("clock",0)
 };
 return DB})();

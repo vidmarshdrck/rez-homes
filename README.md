@@ -84,3 +84,46 @@ Built on the role-toggle branch (PR #2). Nothing here is on `main` or GitHub Pag
 - **Sign-in buttons** use the official Google "G" and Apple marks.
 - **Demo accounts (21 Dec).** One per role: admin@demo.rezhomes, tenant@demo.rezhomes, landlord@demo.rezhomes (with a verified house in Kitwe and a shop in Ndola awaiting inspection) and agent@demo.rezhomes (certified, based in Kitwe). On the sign-in page, "Try a demo account" opens each one. `DEMO_LOGINS` turns these buttons on; switch it off before launch. No password is stored unless `DEMO_PASSWORD` in `config.js` is filled in.
 - **Database draft:** `supabase/schema_v7_draft.sql` (Supabase/Postgres): provinces and towns, profiles and roles, role applications, plans and settings, listings and photos, tenant applications, agents, certificates, inspection tasks and reports, agent pay (`agent_pay()`), payments, payouts, notifications, audit log, first-pass row level security and starting data. Checked on a local Postgres with a stand-in for Supabase Auth. Not applied to any real database.
+
+## v8 (21 December 2026, preview branch `rez-roles-preview`, not live yet)
+Moses's REZ DETAILS list, one home page, new tiles and the sign-in order.
+- **One home page.** Everything from All homes now sits on Home: search bar (province, town, type, price range, budget slider), province chips that filter in place, the Recommended strip and every home with a live count. Home and All homes are gone from the top bar; the logo goes home. The phone bar is Home, Map, Saved, Account. Old `#/listings` links land on Home with the same province filter.
+- **Listing tiles.** 4:3 photo with the Verified badge, then price first, the title, town and province, and three facts (type, deposit, upfront). A star rating shows only once a home has real ratings.
+- **Sign-in.** Email and password come first, then Sign in, then Continue with Google and Continue with Apple. Passwords need at least 8 characters. Account has a Change password button.
+- **Your details (`#/details`).** Full names, primary and secondary address, personal phone numbers (2 for landlords and agents, 1 or 2 for tenants), a WhatsApp number, 1 or 2 referees, NRC or passport number with photos of the front and back (file names only for now), the person's photo and a confirmed email. Needed before applying for a home and before becoming a landlord or agent; the role application reuses them.
+- **Landlords.** Up to 10 photos on every plan. Rent is required; upfront months and deposit are optional. Listing type, amenity tick boxes (Borehole, Wi-Fi, Universal kitchen and more) plus others, and house rules entered one per line and shown on the listing. Each listing shows views and visits (directions opened plus viewings booked). Boarding houses have an occupant register (name, NRC, WhatsApp, at least 2 emergency contacts, every number different) that only the landlord and REZ can see. Optional agent referral code on the listing.
+- **Agents.** Points replace kwacha amounts: inspection points by property size plus travel beyond the free walking distance, referral points when a referred listing passes inspection, and target points when REZ confirms a target. Admin sets all the numbers and what one point is worth. Referral codes: one unique code per new listing, with a QR code (`#/r/CODE`) the landlord scans. Targets tab with progress and Mark as done. Printable REZ ID card with a QR code that opens the certificate check (`#/agent-card`). QR codes use `vendor/qrcode.js` (qrcode-generator 1.4.4, MIT).
+- **Admin.** People tab: search everyone, see details, lock and unlock accounts (locked people can't sign in), create accounts (the person claims it by signing up with the same email). Remove a listing with a reason (the landlord is told; it can be restored). Targets and points tab. Ratings tab: reply as REZ or hide a rating.
+- **Data that sticks.** If a browser blocks storage, the site keeps working for that visit. The private Claude preview also loads `preview-sync.js`, which saves the preview's data online for the signed-in viewer so changes stay between visits and devices. The live site doesn't load it; everything there is still per device until the database is connected.
+
+### Demo accounts
+One per role. They're switched on only in the preview (`DEMO_LOGINS` is false on the live site).
+
+| Role | Email |
+|---|---|
+| Admin | admin@demo.rezhomes |
+| Tenant | tenant@demo.rezhomes |
+| Landlord | landlord@demo.rezhomes |
+| Agent | agent@demo.rezhomes |
+
+To open one, go to the preview's **Demo accounts** page (`#demo`, also linked in the footer) and tap the role. No password is stored in this repository, because anyone can read it. To sign in with email and password as well, open the demo account and set a password under **Account > Change password**, or type one into `DEMO_PASSWORD` in `config.js` yourself.
+
+### v8.1 (21 December 2026): one Home page, normal back button, type and layout
+- **Home is back in the menu** as the one page with every home (top bar: Home, Map, Saved, Account; the phone bar is the same, with drawn icons instead of emoji).
+- **Back and forward work like any website.** Every page is its own history entry. Back from a listing returns to the same spot on Home with the same filters; a new page opens at the top. The listing page's "← Back" link does the same.
+- **Type and layout follow two public design skills:** [impeccable](https://github.com/pbakaus/impeccable) by Paul Bakaus (its craft floor, typeset and layout guides) and [Taste Skill 2.6](https://github.com/Leonxlnx/taste-skill). What that changed:
+  - One font, Inter, now hosted with the site (`vendor/fonts`, SIL Open Font License) instead of loaded from Google, so it looks the same everywhere.
+  - A fixed size scale about 1.2 apart: 16px body text, 15px secondary text, 13px labels, 18 / 22 / 28 / 32px headings. Prices use even-width figures. Headings and paragraphs wrap evenly.
+  - No small uppercase labels above headings, no emoji used as icons, no see-through header or phone bar.
+  - Home opens on the search and every home. The slideshow is gone, and the three "Why REZ" cards plus the three promo cards became one plain "How REZ works" list.
+  - Listing tiles: flat with a thin border, price first, title, town, then type, deposit and upfront in one quiet line. Up to 4 per row on wide screens.
+
+### v8.2 (21 December 2026): changes happen in place
+- Tapping a gold star, pressing Save or sending a rating updates only that part of the page; the rest stays where it is. Stars light up in gold as you tap or hover and say what the number means (for example "4 of 5 · Very good").
+- The page fades in only when you open a new page, never when something inside it changes (filters, tabs, stars, Save).
+- Web preview: `tools/build_preview.py` builds this branch into a `preview/` folder for https://vidmarshdrck.github.io/rez-homes/preview/, with demo logins on and its own browser storage (`STORAGE_PREFIX`), so it never mixes with the live site.
+
+### v8.3 (21 December 2026): slides, Search, listing gallery
+- The sliding pictures are back at the top of Home, with the heading and a Search homes button on them. The search bar has a Search button that applies the filters and jumps to the results.
+- Listing page: big photo with left and right arrows (swipe and arrow keys work too), a photo counter, and a row of every uploaded photo below it. The map sits right under the photos, and the summary sits beside them on wide screens. The other cards (what the landlord asks for, house rules, the landlord, ratings and history, amenities) flow into 1 to 3 columns so there are no big blank gaps.
+- Web preview is now at https://vidmarshdrck.github.io/rez-homes/preview/ (built with tools/build_preview.py into main/preview/; the live pages at the root are unchanged).

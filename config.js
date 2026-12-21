@@ -11,8 +11,8 @@ window.REZ_CONFIG = {
   OCCUPIED_FOLLOWUP_DAYS: 90,
   PLANS: [
     { id: "starter",  name: "Starter",  price: 200,  listings: 1, photos: 10, tier: 0, tag: "Start here", perks: ["1 active listing", "10 photos", "WhatsApp enquiries", "Views & enquiry stats"] },
-    { id: "landlord", name: "Landlord", price: 350,  listings: 5, photos: 15, tier: 1, perks: ["Up to 5 active listings", "15 photos each", "Views & enquiry stats", "Priority inspection booking"], popular: true },
-    { id: "pro",      name: "Pro",      price: 1000, listings: 9999, photos: 30, tier: 2, perks: ["Unlimited listings", "30 photos each", "Featured on homepage", "Social media promotion", "Monthly performance report"] }
+    { id: "landlord", name: "Landlord", price: 350,  listings: 5, photos: 10, tier: 1, perks: ["Up to 5 active listings", "10 photos each", "Views & enquiry stats", "Priority inspection booking"], popular: true },
+    { id: "pro",      name: "Pro",      price: 1000, listings: 9999, photos: 10, tier: 2, perks: ["Unlimited listings", "10 photos each", "Featured on homepage", "Social media promotion", "Monthly performance report"] }
   ],
   BOOST: { week: 100, minWeeks: 1, maxWeeks: 20, recommendedWeeks: 5 },
   BOOST_DISCOUNT_ENABLED: false,         // off until Justus Q12 (random discounts) is cleared
@@ -41,11 +41,13 @@ window.REZ_CONFIG = {
   // Until email sending is switched on, the preview shows the code on screen.
   EMAIL_CODE_ON_SCREEN: true,
   // ----- v7: demo accounts, one per role (admin, tenant, landlord, agent) -----
-  // DEMO_LOGINS shows "Try a demo account" buttons on the sign-in page. Turn it off before launch.
+  // DEMO_LOGINS turns on the #demo page (one tap opens each demo account). The preview has it on; keep it off on the live site.
   // DEMO_PASSWORD: leave blank and the demo accounts open only from those buttons. Shadrick can type a password
   // here himself if he wants to sign in to them with email and password too.
   DEMO_LOGINS: false,
   DEMO_PASSWORD: "",
+  // Where this copy keeps its data in the browser. The web preview at /preview/ uses its own prefix so it never mixes with the live site.
+  STORAGE_PREFIX: "rez_",
   // Payment order: mobile money first, Binance (crypto), PayPal last. No account numbers or wallet addresses in the UI.
   PAY_METHODS: [
     { id: "mtn", name: "MTN Mobile Money", icon: "📱", color: "#FFCB05", group: "mobile" },
