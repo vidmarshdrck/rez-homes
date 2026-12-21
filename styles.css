@@ -829,7 +829,6 @@ footer{padding:var(--sp-5) 0 calc(var(--sp-7) + 64px);font-size:var(--fs-label);
 .hist .rev-h{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:10px}
 .rav{width:36px;height:36px;border-radius:50%;background:#e6f2ec;color:var(--g);display:grid;place-items:center;font-weight:800}
 .hist .rev p{margin:8px 0 0;font-size:15px;line-height:1.5;text-wrap:pretty}
-@media(min-width:960px){.hist .revs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}.hist .rev:nth-child(2){margin-top:0}}
 .reqrow{position:relative;margin-bottom:8px}.reqrow input{width:100%;padding-right:52px!important}
 #sheet .f input,#sheet .f textarea{border:1.5px solid #b9c4bf;border-radius:12px}
 .reasons{border:0;padding:0;margin:0;display:grid;gap:4px}
@@ -894,3 +893,10 @@ a.pill[href*="wa.me"]::before,a.pill[href*="whatsapp"]::before{content:"";width:
 .agsteps li::before{content:counter(st);grid-row:1/3;width:32px;height:32px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center;font:800 14px Inter}
 .agsteps li:not(:last-child)::after{content:"";position:absolute;left:15px;top:34px;bottom:2px;width:2px;background:#d6e5dd}
 .agsteps b{font-size:16px;padding-top:5px}.agsteps span{color:var(--mut);max-width:60ch}
+/* v8.6: ratings card adapts to its own width (it sits in a narrow column on laptops) */
+.hist{container-type:inline-size}
+@media(min-width:760px){.hfacts{grid-template-columns:1fr;border-top:1px solid var(--line);gap:0}.hfacts>div{display:flex;justify-content:space-between;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:12px 0}.hfacts dd{text-align:right}}
+@media(min-width:600px){.hsum{grid-template-columns:1fr;gap:14px}}
+@container (min-width:560px){.hsum{grid-template-columns:auto minmax(0,1fr);gap:28px}.hfacts{grid-template-columns:repeat(3,minmax(0,1fr));border-top:0;gap:12px}.hfacts>div{display:grid;justify-content:start;gap:4px;border:1px solid var(--line);border-radius:14px;padding:12px 14px}.hfacts dd{text-align:left}}
+@container (max-width:959px){.hist .revs{display:grid;grid-template-columns:1fr}.hist .rev:nth-child(2){margin-top:14px}}
+@container (min-width:700px){.hist .revs{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}.hist .rev:nth-child(2){margin-top:0}}
