@@ -1196,8 +1196,8 @@ function agentInfoPage(){const P=DB.pointsCfg(),I=P.inspection,KP=CFG.KWACHA_PER
  app.innerHTML=`<div class="fade agentpage">
  <section class="aghero"><div><h1>Earn by inspecting homes near you</h1>
   <p class="lead">REZ agents visit listed properties, check them against the listing and send photos and a short report. Every approved inspection earns you points, paid out in kwacha.</p>
-  <div class="btns">${cta}<a class="pill pill-ghost" href="#agjoin">How to join</a></div></div>
-  <dl class="agfacts"><div><dt>Kit fee</dt><dd>${K(CFG.AGENT_KIT_FEE)}<small>once, after approval</small></dd></div><div><dt>Per inspection</dt><dd>${I.small}–${I.large} pts<small>plus travel</small></dd></div><div><dt>1 point</dt><dd>${K(KP)}<small>paid out monthly</small></dd></div></dl></section>
+  <div class="btns">${cta}<button type="button" class="pill pill-ghost" id="tojoin">How to join</button></div></div>
+  <dl class="agfacts"><div><dt>Kit fee</dt><dd>${K(CFG.AGENT_KIT_FEE)}<small>once, after approval</small></dd></div><div><dt>Per inspection</dt><dd>${I.small}–${I.large} pts<small>plus travel</small></dd></div><div><dt>1 point</dt><dd>${K(KP)}<small>paid in kwacha</small></dd></div></dl></section>
  <section class="agsec"><h2>What you get</h2>
   <ul class="agkit"><li><b>REZ agent ID and card</b><span>Your own ID number and a card you carry on every visit.</span></li>
   <li><b>Reflector vest, t-shirt and cap</b><span>So landlords and tenants can see you're from REZ.</span></li>
@@ -1222,6 +1222,7 @@ function agentInfoPage(){const P=DB.pointsCfg(),I=P.inspection,KP=CFG.KWACHA_PER
   <li><b>Tap Become an agent on your account</b><span>REZ checks your ID and approves or declines.</span></li>
   <li><b>Pay the ${K(CFG.AGENT_KIT_FEE)} kit fee</b><span>Your ID card, vest and gear are then made, and you can take tasks.</span></li></ol>
   <div class="btns" style="margin-top:14px">${cta}</div></section></div>`;
+ $("#tojoin").onclick=()=>$("#agjoin").scrollIntoView({behavior:"smooth",block:"start"});
 }
 const CHECKS=[["photosMatch","Photos match the property"],["claimsTrue","Rent, deposit, upfront and yard claims are true"],["addressCorrect","Address and map pin are correct"],["amenitiesPresent","Listed amenities are present"],["habitable","Safe and habitable (water, power, locks, roof)"]];
 function agentProfile(u){const root=$("#rolepanel");if(!root){location.hash="#/account?role=agent";return}
@@ -1441,7 +1442,7 @@ function demoView(){if(!CFG.DEMO_LOGINS){app.innerHTML=`<div class="card box" st
  const RL={admin:"Admin",tenant:"Tenant",landlord:"Landlord",agent:"Agent"},me=DB.user();
  app.innerHTML=`<div class="fade widepage" style="padding-top:16px"><h1 class="pagetitle">Demo accounts</h1><p class="note">One account for each role, for testing the preview. Tap one to sign in as that person. Anything you change is saved.</p>
  <div class="demogrid">${DB.demoUsers().map(d=>`<div class="card box"><b>${RL[d.role]}: ${esc(d.name)}</b><small class="note">${esc(d.email)}</small><button class="pill pill-green sm" data-demo="${d.role}">${me&&me.id===d.id?"Signed in":"Sign in as "+RL[d.role].toLowerCase()}</button></div>`).join("")}</div>
- <p class="note">To sign in with email and password too, open the account here, then go to Account and choose Change password.</p></div>`;
+ <p class="note">To sign in with email and password instead, type the demo email on Sign in with any password of 8 or more characters. The first password you use is saved for that account on this device.</p></div>`;
  app.querySelectorAll("[data-demo]").forEach(b=>b.onclick=()=>{try{const u=DB.demoSignIn(b.dataset.demo);toast("Signed in as "+u.name);location.hash=b.dataset.demo==="admin"?"#/admin":"#/account?role="+b.dataset.demo}catch(x){toast(x.message)}})}
 
 // v8.1: back and forward behave like any website. Every page is its own history entry; going back returns to the
