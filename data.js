@@ -253,6 +253,24 @@ const DB={
   return{id:u.id,name:u.name,photo:u.photo||"",bio:u.bio||"",town:u.town||(u.agent&&u.agent.baseCity)||"",languages:u.languages||"",memberSince:u.created,emailConfirmed:u.emailVerified!==false,
    roles:roles.filter(r=>r!=="admin"),agent:agentOk?{certNo:cert?cert.no:null,areas:u.agent.areas||[],inspections}:null,
    phone:u.showPhone&&(roles.includes("landlord")||roles.includes("agent"))?u.phone||"":"",listings:listings().filter(l=>l.owner===id&&l.status==="active")}},
+ // ----- v7.3: ratings, past tenants and the safety record of a home -----
+ // Only tenants whose application the landlord accepted can rate a home and its landlord, once per home.
+ reviews:lid=>get("reviews",[]).filter(r=>!lid||r.listingId===lid).sort((a,b)=>b.created-a.created),
+ canReview(lid){const u=DB.user();if(!u)return false;const lived=get("apps",[]).some(a=>a.listingId===lid&&a.tenant===u.id&&a.status==="Accepted");return lived&&!get("reviews",[]).some(r=>r.listingId===lid&&r.tenantId===u.id)},
+ addReview({listingId,homeStars,landlordStars,comment,livedFrom,livedTo}){const u=DB.user(),l=listing(listingId);if(!u||!l)throw Error("Sign in first");if(!DB.canReview(listingId))throw Error("Only tenants the landlord accepted can rate this home, once");
+  const h=+homeStars,ll=+landlordStars;if(!(h>=1&&h<=5)||!(ll>=1&&ll<=5))throw Error("Pick 1 to 5 stars for the home and the landlord");
+  set("reviews",[...get("reviews",[]),{id:"rv"+uid(),listingId,landlordId:l.owner,tenantId:u.id,tenantName:(u.name||"").split(" ")[0],homeStars:h,landlordStars:ll,comment:String(comment||"").trim().slice(0,500),livedFrom:livedFrom||"",livedTo:livedTo||"",created:now()}]);
+  notify(l.owner,"review_new",{},"#/l/"+listingId,{title:"New rating on "+l.title,body:`${h}★ for the home, ${ll}★ for you as landlord.`})},
+ rating(rows,key){const n=rows.length;return{count:n,avg:n?Math.round(10*rows.reduce((a,r)=>a+r[key],0)/n)/10:0}},
+ listingRating(lid){return DB.rating(DB.reviews(lid),"homeStars")},
+ landlordRating(ownerId){return DB.rating(get("reviews",[]).filter(r=>r.landlordId===ownerId),"landlordStars")},
+ // People who have lived here through REZ: accepted applications plus anyone who left a rating.
+ pastTenants(lid){const s=new Set(get("apps",[]).filter(a=>a.listingId===lid&&a.status==="Accepted").map(a=>a.tenant));get("reviews",[]).filter(r=>r.listingId===lid).forEach(r=>s.add(r.tenantId));return s.size},
+ // Safety incidents (fire, break-in, flooding, structural damage, injury). Anyone signed in can report; REZ checks before it shows publicly.
+ reportIncident({listingId,kind,when,details}){const u=DB.user();if(!u)throw Error("Sign in first");if(!kind||!String(details||"").trim())throw Error("Choose what happened and add a few details");
+  set("incidents",[...get("incidents",[]),{id:"in"+uid(),listingId,kind,when:when||"",details:String(details).trim().slice(0,600),reportedBy:u.id,status:"reported",created:now()}])},
+ incidents:(lid,{confirmedOnly}={})=>get("incidents",[]).filter(i=>(!lid||i.listingId===lid)&&(!confirmedOnly||i.status==="confirmed")).sort((a,b)=>b.created-a.created),
+ setIncidentStatus(id,status){const me=DB.user();if(!isStaffU(me))throw Error("REZ staff only");set("incidents",get("incidents",[]).map(i=>i.id===id?{...i,status,reviewedBy:me.name,reviewedAt:now()}:i))},
  saveTenantProfile(p){DB.updateUser({profile:{...(DB.user()?.profile||{}),...p}})},
  // ----- acceptance -> notification (in-app now; email/SMS/WhatsApp at launch) -----
  acceptApplication(id,{viewingAt,note}={}){const a=get("apps",[]).find(x=>x.id===id);if(!a)throw Error("Application not found");

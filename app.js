@@ -152,7 +152,7 @@ function publicProfileView(id){const me=DB.user(),pid=id==="me"&&me?me.id:id,p=D
   <section class="card box"><h3>About</h3>${p.bio?`<p class="pbio">${esc(p.bio)}</p>`:`<p class="note" style="margin:0">${own?"Add a short bio so landlords, tenants and agents know who you are.":"No bio yet."}</p>`}
    ${p.languages?`<p class="note" style="margin:10px 0 0"><b>Speaks:</b> ${esc(p.languages)}</p>`:""}</section>
   ${p.agent?`<section class="card box"><h3>REZ agent</h3><div class="pstats"><div><b>${p.agent.inspections}</b><small>Inspections approved</small></div><div><b>${p.agent.areas.length||1}</b><small>Town${p.agent.areas.length===1?"":"s"} covered</small></div></div>${p.agent.areas.length?`<p class="note" style="margin:10px 0 0">Covers ${esc(p.agent.areas.join(", "))}</p>`:""}</section>`:""}
-  ${p.roles.includes("landlord")?`<section class="card box"><h3>Landlord</h3><div class="pstats"><div><b>${p.listings.length}</b><small>Home${p.listings.length===1?"":"s"} listed now</small></div><div><b>${p.listings.filter(vvv).length}</b><small>Verified by REZ</small></div></div></section>`:""}
+  ${p.roles.includes("landlord")?`<section class="card box"><h3>Landlord</h3><p class="drate" style="margin:0 0 10px">${(r=>stars(r.avg,r.count))(DB.landlordRating(p.id))}</p><div class="pstats"><div><b>${p.listings.length}</b><small>Home${p.listings.length===1?"":"s"} listed now</small></div><div><b>${p.listings.filter(vvv).length}</b><small>Verified by REZ</small></div></div></section>`:""}
  </div>
  ${p.listings.length?`<section><div class="sechead"><h2>Listed by ${esc(p.name.split(" ")[0])}</h2></div><div class="grid">${p.listings.map(card).join("")}</div></section>`:""}
  </div>`;
@@ -304,6 +304,33 @@ function payFlow({purpose,amount,listingId,label,planId,weeks,discount,roleAppId
  });
 }
 
+/** v7.3: who the landlord is and how tenants rate them. */
+function landlordCardHTML(l){const o=!l.sample&&DB.userById(l.owner);
+ if(!o)return`<div class="card box"><h3>About the landlord</h3><p class="note" style="margin:0">Landlord details show here for every home listed by a REZ landlord.</p></div>`;
+ const r=DB.landlordRating(o.id),homes=DB.publicListings().filter(x=>x.owner===o.id).length,idOk=(o.roles||[]).includes("landlord");
+ return`<div class="card box"><h3>About the landlord</h3><a class="llrow" href="#/u/${esc(o.id)}">${avatar(o,56)}<span><b>${esc(o.name)}</b><small>Member since ${esc(D(o.created))}</small></span></a>
+ <p class="drate" style="margin:10px 0 6px">${stars(r.avg,r.count)}</p>
+ <div class="badges">${idOk?`<span class="badge-r r-ok">✓ ID checked by REZ</span>`:""}<span class="badge-r">${homes} home${homes===1?"":"s"} on REZ</span></div>
+ <a class="note" style="display:inline-block;margin:10px 0 0;color:var(--g);font-weight:700" href="#/u/${esc(o.id)}">View profile</a></div>`}
+/** v7.3: a tenant the landlord accepted rates the home and the landlord, once. */
+function rateSheet(l){let hs=0,ls=0;const starRow=id=>`<div class="starpick" id="${id}">${[1,2,3,4,5].map(n=>`<button type="button" data-n="${n}" aria-label="${n} star${n>1?"s":""}">★</button>`).join("")}</div>`;
+ modal(`<h3 style="margin:0">Rate ${esc(l.title)}</h3><p class="note" style="margin:0">Your first name, stars and comment show on the listing and the landlord's profile.</p>
+ <form class="f" id="rvf"><span class="lbl">The home</span>${starRow("hs")}<span class="lbl">The landlord</span>${starRow("ls")}
+ <div class="row"><label class="sf"><span>Moved in</span><input type="month" name="livedFrom"></label><label class="sf"><span>Moved out (leave empty if still there)</span><input type="month" name="livedTo"></label></div>
+ <textarea name="comment" rows="3" maxlength="500" placeholder="What was it like to live here? (optional)"></textarea>
+ <p class="note" id="rverr" style="color:#c33;margin:0"></p><button class="pill pill-green">Submit rating</button></form>`);
+ const bind=(id,set)=>$("#"+id).onclick=e=>{const b=e.target.closest("button");if(!b)return;const n=+b.dataset.n;set(n);$("#"+id).querySelectorAll("button").forEach(x=>x.classList.toggle("on",+x.dataset.n<=n))};
+ bind("hs",n=>hs=n);bind("ls",n=>ls=n);
+ $("#rvf").onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));try{DB.addReview({listingId:l.id,homeStars:hs,landlordStars:ls,...d});closeSheet();toast("Thanks for rating");detail(l.id)}catch(x){$("#rverr").textContent=x.message}};
+}
+/** v7.3: anyone signed in can report a safety problem; REZ checks it before it shows on the listing. */
+function incidentSheet(l){modal(`<h3 style="margin:0">Report a safety problem</h3><p class="note" style="margin:0">REZ checks every report before it shows on <b>${esc(l.title)}</b>. If someone is in danger now, call emergency services first.</p>
+ <form class="f" id="icf"><label class="sf"><span>What happened</span><select name="kind" required><option value="">Choose one</option>${INCIDENTS.map(([k,v])=>`<option value="${k}">${v}</option>`).join("")}</select></label>
+ <label class="sf"><span>When (month)</span><input type="month" name="when"></label>
+ <textarea name="details" rows="3" maxlength="600" required placeholder="What happened, and has it been fixed?"></textarea>
+ <p class="note" id="icerr" style="color:#c33;margin:0"></p><button class="pill pill-green">Send report to REZ</button></form>`);
+ $("#icf").onsubmit=e=>{e.preventDefault();try{DB.reportIncident({listingId:l.id,...Object.fromEntries(new FormData(e.target))});closeSheet();toast("Report sent. REZ will check it.")}catch(x){$("#icerr").textContent=x.message}};
+}
 // ---------- Detail ----------
 function detail(id){
  const l=DB.listing(id),u=DB.user();
@@ -311,7 +338,7 @@ function detail(id){
  if(l.owner!==u?.id&&!isStaff(u))DB.trackView(id);
  // carousels bound after HTML set
  const meets=(u?.meets||{})[id]||[],saved=u?.saved?.includes(id);
- const prov=provinceOf(l.city);
+ const prov=provinceOf(l.city),lr=DB.listingRating(l.id),pt=DB.pastTenants(l.id),inc=DB.incidents(l.id,{confirmedOnly:true}),revs=DB.reviews(l.id);
  app.innerHTML=`<div class="detail fade"><a href="#/listings" class="note">← All homes</a>${l.status!=="active"?`<div class="status-banner" style="margin:8px 0">Not public yet: ${esc(SLABEL[l.status])}. Only you and REZ staff can see this.</div>`:""}
  <div class="dtop">
   <div class="detail-hero">${photoCarousel(l.photos,{hero:true})}${tags(l)}</div>
@@ -319,9 +346,11 @@ function detail(id){
    <p class="city" style="margin:0">${esc(l.city)}${prov?`, ${esc(prov)} Province`:""} · ${TYPES[l.type]||""}</p>
    <h1 class="dtitle">${esc(l.title)}</h1>
    <p class="note" style="margin:0">${esc(l.address)}</p>
+   <p class="drate">${stars(lr.avg,lr.count)}</p>
    <div class="kv"><div><small>Monthly rent</small><b>${K(l.rent)}</b></div><div><small>Security deposit</small><b>${K(l.deposit)}</b></div><div><small>Upfront</small><b>${l.upfront} month(s)</b></div><div><small>Yard / plot</small><b style="font-size:15px">${esc(l.yard||"—")}</b></div></div>
    <p class="movein">Move-in cost: ${K(l.rent*l.upfront)} rent upfront + ${K(l.deposit)} deposit = <b>${K(l.rent*l.upfront+(+l.deposit))}</b></p>
-   <div class="btns dact">${l.owner!==u?.id?`<button class="pill pill-green" id="apply">Apply</button>`:""}<button class="pill pill-ghost" id="sv">${saved?"♥ Saved":"♡ Save"}</button><a class="pill pill-ghost" id="enq" target="_blank" href="${wa("Hi, I'm interested in: "+l.title+" ("+l.city+") on REZ Homes")}">WhatsApp</a></div>
+   ${l.owner!==u?.id?`<button class="pill pill-green applybtn" id="apply">Apply to rent this home</button><p class="note" style="margin:-4px 0 0;font-size:13px">Opens a short form. Nothing is sent until you press Submit.</p>`:""}
+   <div class="btns dact"><button class="pill pill-ghost" id="sv">${saved?"♥ Saved":"♡ Save"}</button><a class="pill pill-ghost" id="enq" target="_blank" href="${wa("Hi, I'm interested in: "+l.title+" ("+l.city+") on REZ Homes")}">WhatsApp</a></div>
    ${!l.sample&&DB.userById(l.owner)?(o=>`<a class="listedby" href="#/u/${esc(o.id)}">${avatar(o,40)}<span><small>Listed by</small><b>${esc(o.name)}</b></span></a>`)(DB.userById(l.owner)):""}
    <button class="role-quiet" id="rep">Report: doesn't match</button>
   </aside>
@@ -329,8 +358,13 @@ function detail(id){
  <div class="dcols">
   ${vvv(l)&&!l.sample&&l.inspection?`<div class="card box"><h3 class="vh">Verified</h3><p class="note" style="margin:0">Inspected by ${esc(l.inspection.inspector)} on ${esc(D(l.inspection.date))}. Photos and claims checked on site.${l.verifiedUntil?` Valid until ${esc(D(l.verifiedUntil))}.`:""}</p></div>`:""}
   ${l.leavingDate?`<div class="card box"><b>Available from ${esc(D(l.leavingDate))}</b><p class="note" style="margin:4px 0 0">The current tenant is moving out. Apply now to be next.</p></div>`:""}
-  <div class="card box"><h3>Do you meet the criteria?</h3>${(l.criteria||[]).map((c,i)=>`<label class="ck"><input type="checkbox" data-i="${i}" ${meets.includes(i)?"checked":""} ${u?"":"disabled"}>${esc(c)}</label>`).join("")||"<p class='note'>No special requirements.</p>"}
-  <p class="note" id="mt">${u?`You meet ${meets.length} of ${(l.criteria||[]).length}.`:'<a href="#/account" style="color:var(--g);font-weight:700">Sign in</a> to check criteria and apply.'}</p></div>
+  <div class="card box"><h3>What the landlord asks for</h3>${(l.criteria||[]).length?`<ul class="reqlist">${l.criteria.map(c=>`<li>${esc(c)}</li>`).join("")}</ul>`:"<p class='note' style='margin:0'>No special requirements.</p>"}<p class="note" style="margin:10px 0 0">You'll confirm these in the application.</p></div>
+  ${landlordCardHTML(l)}
+  <div class="card box hist"><h3>Ratings and history</h3>
+   <div class="hstats"><div><small>Home rating</small><span>${stars(lr.avg,lr.count)}</span></div><div><small>Tenants through REZ</small><b>${pt}</b></div><div><small>Safety record</small><b class="${inc.length?"bad":"ok"}">${inc.length?`${inc.length} incident${inc.length===1?"":"s"} confirmed`:"No incidents reported"}</b></div></div>
+   ${inc.length?`<ul class="inclist">${inc.map(i=>`<li><b>${esc(INCL[i.kind]||i.kind)}</b>${i.when?` · ${esc(i.when)}`:""}<br><span class="note" style="margin:0">${esc(i.details)}</span></li>`).join("")}</ul>`:""}
+   ${revs.length?`<div class="revs">${revs.slice(0,5).map(r=>`<div class="rev"><div class="rev-h"><b>${esc(r.tenantName||"Tenant")}</b><span class="note" style="margin:0">${r.livedFrom?esc(r.livedFrom)+(r.livedTo?" to "+esc(r.livedTo):" to now"):D(r.created)}</span></div><p style="margin:4px 0 0"><span class="st-on">${"★".repeat(r.homeStars)}</span><span class="st-off">${"★".repeat(5-r.homeStars)}</span> home · <span class="st-on">${"★".repeat(r.landlordStars)}</span><span class="st-off">${"★".repeat(5-r.landlordStars)}</span> landlord</p>${r.comment?`<p class="note" style="margin:4px 0 0">“${esc(r.comment)}”</p>`:""}</div>`).join("")}</div>`:`<p class="note" style="margin:10px 0 0">Only tenants the landlord accepted through REZ can rate this home, so every rating comes from someone who lived here.</p>`}
+   <div class="btns" style="margin-top:12px">${DB.canReview(l.id)?`<button class="pill pill-green sm" id="rate">Rate this home</button>`:""}${u?`<button class="pill pill-ghost sm" id="increp">Report a safety problem</button>`:""}</div></div>
   <div class="card box"><h3>Amenities</h3><div class="fl">${(l.amenities||[]).map(a=>`<span class="chip">${esc(a)}</span>`).join("")||"<p class='note'>Not listed.</p>"}</div></div>
   <div class="card box dloc"><h3>Location</h3><div class="mini" id="mini"></div><button class="pill pill-gold" style="width:100%;margin-top:12px" id="dir">Directions</button><a class="pill pill-ghost" style="width:100%;margin-top:8px" id="sv3d" target="_blank" rel="noopener" href="${sv3d(l)}">🧭 View in 3D / Street View</a><p class="note" style="margin:6px 0 0;font-size:12px">Street View coverage varies in Zambia. No imagery? <a href="${sat3d(l)}" target="_blank" rel="noopener" id="sat3d" style="color:var(--g);font-weight:700">Open 3D satellite view</a>.</p></div>
  </div>
@@ -341,11 +375,12 @@ function detail(id){
  $("#enq").onclick=()=>DB.addEnquiry({listingId:id,landlord:l.owner,channel:"whatsapp",tenant:u?.id||null});
  $("#rep").onclick=()=>{location.href=wa(`Hi REZ, I'd like to report a listing that doesn't match: ${l.title} (${l.id}).`)};
  $("#sv").onclick=()=>{if(!u||!DB.isVerified(u))return location.hash="#/account";const s=u.saved||[];DB.updateUser({saved:saved?s.filter(x=>x!==id):[...s,id]});toast(saved?"Removed from saved":"Saved");detail(id)};
- app.querySelectorAll(".ck input").forEach(c=>c.onchange=()=>{const v=[...app.querySelectorAll(".ck input:checked")].map(x=>+x.dataset.i);DB.updateUser({meets:{...(DB.user().meets||{}),[id]:v}});$("#mt").textContent=`You meet ${v.length} of ${l.criteria.length}.`});
+ const rb=$("#rate");if(rb)rb.onclick=()=>rateSheet(l);
+ const ib=$("#increp");if(ib)ib.onclick=()=>incidentSheet(l);
  const ab=$("#apply");if(ab)ab.onclick=()=>u&&DB.isVerified(u)?applySheet(l):location.hash="#/account";
 }
 function sheet(html){const s=$("#sheet");s.innerHTML=`<div class="in">${html}</div>`;s.classList.remove("hide");s.onclick=e=>{if(e.target===s)closeSheet()}}
-const closeSheet=()=>$("#sheet").classList.add("hide");
+const closeSheet=()=>{const s=$("#sheet");s.classList.add("hide");s.classList.remove("modal")};
 function dirSheet(l){
  sheet(`<h3>Directions to ${esc(l.title)}</h3><p class="note">${esc(l.address)}</p><a class="pill pill-green" id="go" target="_blank" href="https://www.google.com/maps/dir/?api=1&destination=${l.lat},${l.lng}">Start trip now</a><button class="pill pill-gold" id="later">Save trip for later</button><button class="pill pill-ghost" id="cx">Cancel</button>`);
  $("#go").onclick=closeSheet;$("#cx").onclick=closeSheet;
@@ -358,8 +393,11 @@ const segH=(id,opts,v)=>`<div class="seg wrapseg" id="${id}">${opts.map(([k,t])=
 const segBind=(id,cb)=>{const r=$("#"+id);r.onclick=e=>{const b=e.target.closest("button");if(!b)return;r.querySelectorAll("button").forEach(x=>x.classList.remove("on"));b.classList.add("on");cb(b.dataset.v)}};
 const hhText=a=>a.household==="family"?`Family · ${a.adults||1} adult${(a.adults||1)>1?"s":""}${+a.children?`, ${a.children} child${+a.children>1?"ren":""}`:""}`:a.household==="couple"?"Couple · 2 adults":a.household==="single"?"Single · 1 adult":`${a.people||1} people`;
 function applySheet(l){const u=DB.user(),meets=(u.meets||{})[l.id]||[],pf=u.profile||{};let occ=pf.occupation||"student",hh=pf.household||"single",seen="";
- sheet(`<h3>Apply: ${esc(l.title)}</h3><p class="note" style="margin:0">You ticked ${meets.length} of ${(l.criteria||[]).length} criteria. The landlord sees this and the details below.</p>
- <form class="f" id="af"><input name="name" required placeholder="Full name" value="${esc(u.name)}"><input name="phone" required placeholder="Phone / WhatsApp (e.g. 097...)" value="${esc(u.phone||"")}">
+ const own=!l.sample&&DB.userById(l.owner);
+ modal(`<p class="eyebrow" style="margin:0">Tenant application</p><h3 style="margin:0">Apply to be a tenant of ${esc(l.title)}</h3>
+ <p class="note" style="margin:0">${esc(l.city)} · ${K(l.rent)}/month · move-in cost ${K(l.rent*l.upfront+(+l.deposit))}${own?` · landlord ${esc(own.name)}`:""}. The landlord sees what you fill in here.</p>
+ <form class="f" id="af">
+ ${(l.criteria||[]).length?`<div class="reqbox"><span class="lbl" style="margin-top:0">The landlord asks for</span>${l.criteria.map((c,i)=>`<label class="ck"><input type="checkbox" name="meet" value="${i}" ${meets.includes(i)?"checked":""}> I have: ${esc(c)}</label>`).join("")}</div>`:""}<input name="name" required placeholder="Full name" value="${esc(u.name)}"><input name="phone" required placeholder="Phone / WhatsApp (e.g. 097...)" value="${esc(u.phone||"")}">
  <span class="lbl">I am</span>${segH("occ",OCC,occ)}
  <input name="institution" id="inst" placeholder="${instLabel(occ)} (optional)" value="${esc(pf.institution||"")}">
  <input name="fromTown" required placeholder="Coming from which city / town? (e.g. Kasama)" value="${esc(pf.fromTown||"")}">
@@ -376,10 +414,16 @@ function applySheet(l){const u=DB.user(),meets=(u.meets||{})[l.id]||[],pf=u.prof
   const adults=hh==="family"?Math.max(1,+d.adults||1):hh==="couple"?2:1,children=hh==="family"?Math.max(0,+d.children||0):0;
   const prof={occupation:occ,institution:d.institution.trim(),fromTown:d.fromTown.trim(),household:hh,adults,children};
   if(d.save)DB.saveTenantProfile(prof);if(!u.phone)DB.updateUser({phone:d.phone});
-  DB.apply({name:d.name,phone:d.phone,moveIn:d.moveIn,msg:d.msg,...prof,people:adults+children,seen,listingId:l.id,listingTitle:l.title,landlord:l.owner,tenant:u.id,tenantEmail:u.email,meets:meets.map(i=>l.criteria[i]),criteriaTotal:(l.criteria||[]).length});
+  const mt=[...e.target.querySelectorAll('input[name=meet]:checked')].map(x=>+x.value);DB.updateUser({meets:{...(DB.user().meets||{}),[l.id]:mt}});
+  DB.apply({name:d.name,phone:d.phone,moveIn:d.moveIn,msg:d.msg,...prof,people:adults+children,seen,listingId:l.id,listingTitle:l.title,landlord:l.owner,tenant:u.id,tenantEmail:u.email,meets:mt.map(i=>l.criteria[i]),criteriaTotal:(l.criteria||[]).length});
   closeSheet();toast("Application sent");location.hash="#/account"};
 }
 // ---------- Applicant card (landlord) ----------
+/** v7.3: star rating text, e.g. ★★★★☆ 4.2 */
+const stars=(avg,count)=>count?`<span class="stars" aria-label="${avg} out of 5"><span class="st-on">${"★".repeat(Math.round(avg))}</span><span class="st-off">${"★".repeat(5-Math.round(avg))}</span></span> <b>${avg.toFixed(1)}</b> <span class="note" style="margin:0">(${count} rating${count===1?"":"s"})</span>`:`<span class="note" style="margin:0">No ratings yet</span>`;
+const INCIDENTS=[["fire","Fire"],["break_in","Break-in or theft"],["flooding","Flooding"],["structural","Structural damage (roof, walls)"],["injury","Someone was injured"],["electrical","Electrical fault"],["other","Other safety problem"]],INCL=Object.fromEntries(INCIDENTS);
+/** v7.3: a floating window in the middle of the screen (sheet() is the bottom panel on phones). */
+function modal(html){sheet(`<button type="button" class="mclose" id="mclose" aria-label="Close">✕</button>${html}`);$("#sheet").classList.add("modal");$("#mclose").onclick=closeSheet}
 /** v7.2: a person's photo, or their initials when they haven't added one. */
 const avatar=(u,size=48)=>u&&u.photo?`<img class="avatar" src="${esc(u.photo)}" alt="" width="${size}" height="${size}" style="width:${size}px;height:${size}px">`:`<span class="avatar avatar-i" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.38)}px">${esc(initials(u&&u.name))}</span>`;
 const initials=n=>String(n||"?").split(/\s+/).map(x=>x[0]).slice(0,2).join("").toUpperCase();
@@ -752,8 +796,8 @@ function admin(){const u=DB.user();
  const occ=own.filter(l=>l.status==="occupied");
  const pend=pays.filter(p=>p.status==="pending");
  const tasks=DB.tasks(),agents=DB.agents(),submitted=tasks.filter(t=>t.status==="submitted"),renewDue=own.filter(l=>l.vexpired);
- const ras=DB.roleAppsAll(),raOpen=ras.filter(a=>a.status==="submitted"||a.status==="under_review");
- const T=[["roles","Role applications",raOpen.length],["queue","Verification queue",queue.length+renewDue.length],["tasks","Inspection tasks",submitted.length],["agents","Inspector applications",agents.filter(a=>a.agent.status==="pending").length],["listings","All listings",all.length],["payments","Payments",pend.length],["overdue","Overdue fees",overdue.length],["occupied","Occupied follow-up",occ.length],["tools","Tools",""]];
+ const ras=DB.roleAppsAll(),raOpen=ras.filter(a=>a.status==="submitted"||a.status==="under_review"),incs=DB.incidents(),incOpen=incs.filter(i=>i.status==="reported");
+ const T=[["roles","Role applications",raOpen.length],["safety","Safety reports",incOpen.length],["queue","Verification queue",queue.length+renewDue.length],["tasks","Inspection tasks",submitted.length],["agents","Inspector applications",agents.filter(a=>a.agent.status==="pending").length],["listings","All listings",all.length],["payments","Payments",pend.length],["overdue","Overdue fees",overdue.length],["occupied","Occupied follow-up",occ.length],["tools","Tools",""]];
  const TLABEL={open:"Open · waiting for an agent",offered:"Offered to agent",accepted:"Agent accepted",submitted:"Report submitted · review it",approved:"Report approved",handled_by_staff:"Handled by staff"};
  const taskOf=lid=>tasks.filter(t=>t.listingId===lid).slice(-1)[0];
  const approved=agents.filter(a=>DB.canInspect(a));
@@ -786,12 +830,15 @@ function admin(){const u=DB.user();
   <div class="facts"><span>🪪 ${esc(a.idFileName||"no ID file")}</span><span>🤳 ${esc(a.selfieFileName||"no selfie")}</span>${a.kind==="landlord"?`<span>📄 ${a.ownershipVia==="email"?"Ownership papers by email":esc(a.ownershipFileName||"no ownership file")}</span>`:""}</div>
   ${a.experience?`<p class="amsg">“${esc(a.experience)}”</p>`:""}${a.reviewNote?`<p class="note" style="margin:6px 0">Note: ${esc(a.reviewNote)}</p>`:""}
   ${["submitted","under_review"].includes(a.status)?`<div class="btns"><button class="pill pill-green sm" data-raok="${a.id}">Approve</button><button class="pill pill-ghost sm" data-ranok="${a.id}">Decline</button></div>`:""}</div></div>`}).join("")||"<p class='note'>No landlord or agent applications yet.</p>")}
+ if(ATAB==="safety")body=`<p class="note">Safety problems reported on listings. Check with the landlord, and the agent if needed. Confirmed reports show on the listing's safety record; dismissed ones don't.</p>`+(incs.map(i=>{const l=DB.listing(i.listingId)||{title:"(listing removed)"};return`<div class="ml"><div class="mlb"><div class="sechead"><a href="#/l/${esc(i.listingId)}"><b>${esc(l.title)}</b></a><span class="st ${i.status==="reported"?"warn":i.status==="confirmed"?"bad":""}">${esc({reported:"New",confirmed:"Confirmed",dismissed:"Dismissed"}[i.status])}</span></div><small class="note">${esc(INCL[i.kind]||i.kind)}${i.when?` · ${esc(i.when)}`:""} · reported ${D(i.created)} by ${esc(U(i.reportedBy).name)}</small><p class="amsg">“${esc(i.details)}”</p>${i.status==="reported"?`<div class="btns"><button class="pill pill-green sm" data-incok="${i.id}">Confirm</button><button class="pill pill-ghost sm" data-incno="${i.id}">Dismiss</button></div>`:""}</div></div>`}).join("")||"<p class='note'>No safety reports.</p>");
  if(ATAB==="tools")body=`<p class="note">Clock offset: ${Math.round(DB.clockOffset()/DB.DAY)} days. Advance it to test fee expiry and follow-ups.</p><div class="btns"><button class="pill pill-gold sm" id="adv">Advance 31 days</button><button class="pill pill-ghost sm" id="rst">Reset clock</button><button class="pill pill-ghost sm" id="out">Leave staff mode</button></div>`;
  app.innerHTML=`<div class="fade" style="padding-top:20px"><div class="sechead"><h2>REZ admin</h2></div>
  <div class="kpis"><div class="card"><small>To verify</small><b>${queue.length}</b><em>${submitted.length} report(s) to review</em></div><div class="card"><small>Live</small><b>${all.filter(l=>l.status==="active").length}</b></div><div class="card"><small>Overdue</small><b>${overdue.length}</b></div><div class="card"><small>Payments to record</small><b>${pend.length}</b></div></div>
  <div class="tabs">${T.map(t=>`<button class="${ATAB===t[0]?"on":""}" data-t="${t[0]}">${t[1]}${t[2]!==""?` <i>${t[2]}</i>`:""}</button>`).join("")}</div>
  <div class="card box"><div class="mylist">${body}</div></div></div>`;
  app.querySelector(".tabs").onclick=e=>{const b=e.target.closest("button");if(b){ATAB=b.dataset.t;admin()}};
+ app.querySelectorAll("[data-incok]").forEach(b=>b.onclick=()=>{DB.setIncidentStatus(b.dataset.incok,"confirmed");toast("Confirmed · shows on the listing");admin()});
+ app.querySelectorAll("[data-incno]").forEach(b=>b.onclick=()=>{DB.setIncidentStatus(b.dataset.incno,"dismissed");toast("Dismissed");admin()});
  app.querySelectorAll("[data-raok]").forEach(b=>b.onclick=()=>{DB.setRoleAppStatus(b.dataset.raok,"approved");toast("Approved · they can pay now");admin()});
  app.querySelectorAll("[data-ranok]").forEach(b=>b.onclick=()=>{sheet(`<h3>Decline application</h3><p class="note" style="margin:0">Tell them what to fix. They see this on their account.</p><form class="f" id="rdf"><textarea name="note" rows="3" required placeholder="Reason (e.g. the ID photo is unclear, please apply again with a clear photo)"></textarea><button class="pill pill-green">Decline and notify</button><button type="button" class="pill pill-ghost" id="cx">Cancel</button></form>`);
   $("#cx").onclick=closeSheet;$("#rdf").onsubmit=e=>{e.preventDefault();DB.setRoleAppStatus(b.dataset.ranok,"declined",new FormData(e.target).get("note"));closeSheet();toast("Declined · applicant notified");admin()}});
