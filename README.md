@@ -117,3 +117,8 @@ To open one, go to the preview's **Demo accounts** page (`#demo`, also linked in
   - No small uppercase labels above headings, no emoji used as icons, no see-through header or phone bar.
   - Home opens on the search and every home. The slideshow is gone, and the three "Why REZ" cards plus the three promo cards became one plain "How REZ works" list.
   - Listing tiles: flat with a thin border, price first, title, town, then type, deposit and upfront in one quiet line. Up to 4 per row on wide screens.
+
+### v8.2 (21 December 2026): changes happen in place
+- Tapping a gold star, pressing Save or sending a rating updates only that part of the page; the rest stays where it is. Stars light up in gold as you tap or hover and say what the number means (for example "4 of 5 · Very good").
+- The page fades in only when you open a new page, never when something inside it changes (filters, tabs, stars, Save).
+- Web preview: `tools/build_preview.py` builds this branch into a `preview/` folder for https://vidmarshdrck.github.io/rez-homes/preview/, with demo logins on and its own browser storage (`STORAGE_PREFIX`), so it never mixes with the live site.

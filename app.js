@@ -311,9 +311,13 @@ function rateSheet(l){let hs=0,ls=0;const starRow=id=>`<div class="starpick" id=
  <div class="row"><label class="sf"><span>Moved in</span><input type="month" name="livedFrom"></label><label class="sf"><span>Moved out (leave empty if still there)</span><input type="month" name="livedTo"></label></div>
  <textarea name="comment" rows="3" maxlength="500" placeholder="What was it like to live here? (optional)"></textarea>
  <p class="note" id="rverr" style="color:#c33;margin:0"></p><button class="pill pill-green">Submit rating</button></form>`);
- const bind=(id,set)=>$("#"+id).onclick=e=>{const b=e.target.closest("button");if(!b)return;const n=+b.dataset.n;set(n);$("#"+id).querySelectorAll("button").forEach(x=>x.classList.toggle("on",+x.dataset.n<=n))};
+ const WORD=["","Poor","Fair","Good","Very good","Excellent"];
+ const bind=(id,set)=>{const row=$("#"+id),paint=n=>row.querySelectorAll("button").forEach(x=>x.classList.toggle("on",+x.dataset.n<=n));let cur=0;
+  row.insertAdjacentHTML("afterend",`<small class="starword" id="${id}w" aria-live="polite"></small>`);
+  row.onclick=e=>{e.preventDefault();const b=e.target.closest("button");if(!b)return;cur=+b.dataset.n;set(cur);paint(cur);$("#"+id+"w").textContent=`${cur} of 5 · ${WORD[cur]}`};
+  row.onmouseover=e=>{const b=e.target.closest("button");if(b)paint(+b.dataset.n)};row.onmouseleave=()=>paint(cur)};
  bind("hs",n=>hs=n);bind("ls",n=>ls=n);
- $("#rvf").onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));try{DB.addReview({listingId:l.id,homeStars:hs,landlordStars:ls,...d});closeSheet();toast("Thanks for rating");detail(l.id)}catch(x){$("#rverr").textContent=x.message}};
+ $("#rvf").onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));try{DB.addReview({listingId:l.id,homeStars:hs,landlordStars:ls,...d});closeSheet();toast("Thanks for rating");const L2=DB.listing(l.id),me=DB.user();swapPart(".hist",histHTML(L2,me));bindHist(L2);const dr=$(".drate");if(dr){const r=DB.listingRating(l.id);dr.innerHTML=stars(r.avg,r.count)}}catch(x){$("#rverr").textContent=x.message}};
 }
 /** v7.3: anyone signed in can report a safety problem; REZ checks it before it shows on the listing. */
 function incidentSheet(l){modal(`<h3 style="margin:0">Report a safety problem</h3><p class="note" style="margin:0">REZ checks every report before it shows on <b>${esc(l.title)}</b>. If someone is in danger now, call emergency services first.</p>
@@ -324,6 +328,15 @@ function incidentSheet(l){modal(`<h3 style="margin:0">Report a safety problem</h
  $("#icf").onsubmit=e=>{e.preventDefault();try{DB.reportIncident({listingId:l.id,...Object.fromEntries(new FormData(e.target))});closeSheet();toast("Report sent. REZ will check it.")}catch(x){$("#icerr").textContent=x.message}};
 }
 // ---------- Detail ----------
+/** v8.2: the listing's ratings and history card, rebuilt on its own after someone rates or reports. */
+function histHTML(l,u){const lr=DB.listingRating(l.id),pt=DB.pastTenants(l.id),inc=DB.incidents(l.id,{confirmedOnly:true}),revs=DB.reviews(l.id);return`<div class="card box hist"><h3>Ratings and history</h3>
+   <div class="hstats"><div><small>Home rating</small><span>${stars(lr.avg,lr.count)}</span></div><div><small>Tenants through REZ</small><b>${pt}</b></div><div><small>Safety record</small><b class="${inc.length?"bad":"ok"}">${inc.length?`${inc.length} incident${inc.length===1?"":"s"} confirmed`:"No incidents reported"}</b></div></div>
+   ${inc.length?`<ul class="inclist">${inc.map(i=>`<li><b>${esc(INCL[i.kind]||i.kind)}</b>${i.when?` · ${esc(i.when)}`:""}<br><span class="note" style="margin:0">${esc(i.details)}</span></li>`).join("")}</ul>`:""}
+   ${revs.length?`<div class="revs">${revs.slice(0,5).map(r=>`<div class="rev"><div class="rev-h"><b>${esc(r.tenantName||"Tenant")}</b><span class="note" style="margin:0">${r.livedFrom?esc(r.livedFrom)+(r.livedTo?" to "+esc(r.livedTo):" to now"):D(r.created)}</span></div><p style="margin:4px 0 0"><span class="st-on">${"★".repeat(r.homeStars)}</span><span class="st-off">${"★".repeat(5-r.homeStars)}</span> home · <span class="st-on">${"★".repeat(r.landlordStars)}</span><span class="st-off">${"★".repeat(5-r.landlordStars)}</span> landlord</p>${r.comment?`<p class="note" style="margin:4px 0 0">“${esc(r.comment)}”</p>`:""}${r.reply?`<p class="rezreply"><b>REZ replied:</b> ${esc(r.reply)}</p>`:""}</div>`).join("")}</div>`:`<p class="note" style="margin:10px 0 0">Only tenants the landlord accepted through REZ can rate this home, so every rating comes from someone who lived here.</p>`}
+   <div class="btns" style="margin-top:12px">${DB.canReview(l.id)?`<button class="pill pill-green sm" id="rate">Rate this home</button>`:""}${u?`<button class="pill pill-ghost sm" id="increp">Report a safety problem</button>`:""}</div></div>`}
+function bindHist(l){const rb=$("#rate");if(rb)rb.onclick=()=>rateSheet(l);const ib=$("#increp");if(ib)ib.onclick=()=>incidentSheet(l)}
+/** Swap one part of the page without redrawing the rest. */
+function swapPart(sel,html){const el=$(sel);if(!el)return null;const t=document.createElement("div");t.innerHTML=html.trim();const n=t.firstElementChild;el.replaceWith(n);return n}
 function detail(id){
  const l=DB.listing(id),u=DB.user();
  if(!l||(l.status!=="active"&&l.owner!==u?.id&&!isStaff(u))){app.innerHTML="<div class='card box' style='margin-top:20px'><h3>This listing isn't available right now</h3><p class='note'>It may be occupied or waiting for verification. <a href='#/' style='color:var(--g);font-weight:700'>Browse other homes</a></p></div>";return}
@@ -352,11 +365,7 @@ function detail(id){
   <div class="card box"><h3>What the landlord asks for</h3>${(l.criteria||[]).length?`<ul class="reqlist">${l.criteria.map(c=>`<li>${esc(c)}</li>`).join("")}</ul>`:"<p class='note' style='margin:0'>No special requirements.</p>"}<p class="note" style="margin:10px 0 0">You'll confirm these in the application.</p></div>
   ${(l.rules||[]).length?`<div class="card box"><h3>House rules</h3><ol class="rulelist">${l.rules.map(r=>`<li>${esc(r)}</li>`).join("")}</ol></div>`:""}
   ${landlordCardHTML(l)}
-  <div class="card box hist"><h3>Ratings and history</h3>
-   <div class="hstats"><div><small>Home rating</small><span>${stars(lr.avg,lr.count)}</span></div><div><small>Tenants through REZ</small><b>${pt}</b></div><div><small>Safety record</small><b class="${inc.length?"bad":"ok"}">${inc.length?`${inc.length} incident${inc.length===1?"":"s"} confirmed`:"No incidents reported"}</b></div></div>
-   ${inc.length?`<ul class="inclist">${inc.map(i=>`<li><b>${esc(INCL[i.kind]||i.kind)}</b>${i.when?` · ${esc(i.when)}`:""}<br><span class="note" style="margin:0">${esc(i.details)}</span></li>`).join("")}</ul>`:""}
-   ${revs.length?`<div class="revs">${revs.slice(0,5).map(r=>`<div class="rev"><div class="rev-h"><b>${esc(r.tenantName||"Tenant")}</b><span class="note" style="margin:0">${r.livedFrom?esc(r.livedFrom)+(r.livedTo?" to "+esc(r.livedTo):" to now"):D(r.created)}</span></div><p style="margin:4px 0 0"><span class="st-on">${"★".repeat(r.homeStars)}</span><span class="st-off">${"★".repeat(5-r.homeStars)}</span> home · <span class="st-on">${"★".repeat(r.landlordStars)}</span><span class="st-off">${"★".repeat(5-r.landlordStars)}</span> landlord</p>${r.comment?`<p class="note" style="margin:4px 0 0">“${esc(r.comment)}”</p>`:""}${r.reply?`<p class="rezreply"><b>REZ replied:</b> ${esc(r.reply)}</p>`:""}</div>`).join("")}</div>`:`<p class="note" style="margin:10px 0 0">Only tenants the landlord accepted through REZ can rate this home, so every rating comes from someone who lived here.</p>`}
-   <div class="btns" style="margin-top:12px">${DB.canReview(l.id)?`<button class="pill pill-green sm" id="rate">Rate this home</button>`:""}${u?`<button class="pill pill-ghost sm" id="increp">Report a safety problem</button>`:""}</div></div>
+  ${histHTML(l,u)}
   <div class="card box"><h3>Amenities</h3><div class="fl">${(l.amenities||[]).map(a=>`<span class="chip">${esc(a)}</span>`).join("")||"<p class='note'>Not listed.</p>"}</div></div>
   <div class="card box dloc"><h3>Location</h3><div class="mini" id="mini"></div><button class="pill pill-gold" style="width:100%;margin-top:12px" id="dir">Directions</button><a class="pill pill-ghost" style="width:100%;margin-top:8px" id="sv3d" target="_blank" rel="noopener" href="${sv3d(l)}">View in 3D or Street View</a><p class="note" style="margin:6px 0 0;font-size:12px">Street View coverage varies in Zambia. No imagery? <a href="${sat3d(l)}" target="_blank" rel="noopener" id="sat3d" style="color:var(--g);font-weight:700">Open 3D satellite view</a>.</p></div>
  </div>
@@ -366,9 +375,8 @@ function detail(id){
  $("#dir").onclick=()=>{if(l.owner!==u?.id)DB.trackVisit(id,"directions");dirSheet(l)};
  $("#enq").onclick=()=>DB.addEnquiry({listingId:id,landlord:l.owner,channel:"whatsapp",tenant:u?.id||null});
  $("#rep").onclick=()=>{location.href=wa(`Hi REZ, I'd like to report a listing that doesn't match: ${l.title} (${l.id}).`)};
- $("#sv").onclick=()=>{if(!u||!DB.isVerified(u))return location.hash="#/account";const s=u.saved||[];DB.updateUser({saved:saved?s.filter(x=>x!==id):[...s,id]});toast(saved?"Removed from saved":"Saved");detail(id)};
- const rb=$("#rate");if(rb)rb.onclick=()=>rateSheet(l);
- const ib=$("#increp");if(ib)ib.onclick=()=>incidentSheet(l);
+ $("#sv").onclick=e=>{const me=DB.user();if(!me||!DB.isVerified(me))return location.hash="#/account";const s=me.saved||[],on=s.includes(id);DB.updateUser({saved:on?s.filter(x=>x!==id):[...s,id]});e.currentTarget.textContent=on?"♡ Save":"♥ Saved";e.currentTarget.setAttribute("aria-pressed",String(!on));toast(on?"Removed from saved":"Saved")};
+ bindHist(l);
  const ab=$("#apply");if(ab)ab.onclick=()=>{if(!u||!DB.isVerified(u))return location.hash="#/account";if(DB.kycMissing(u,"tenant").length){toast("Add your details first. It takes a minute.");return location.hash="#/details?for=tenant&next="+encodeURIComponent("l/"+id)}applySheet(l)};
 }
 function sheet(html){const s=$("#sheet");s.innerHTML=`<div class="in">${html}</div>`;s.classList.remove("hide");s.onclick=e=>{if(e.target===s)closeSheet()}}
@@ -1133,7 +1141,9 @@ function setupWhatsAppFloatBehaviour(){
 setupWhatsAppFloatBehaviour();
 
 // ---------- Router ----------
-function route(keep){const back=keep==="back";if(back)keep=undefined;if(keep!==true)closeSheet();const {path,r,id}=hashParts();
+function route(keep){const back=keep==="back";if(back)keep=undefined;if(keep!==true)closeSheet();
+ // v8.2: pages fade in only when you open a new page. Changes inside a page (a star, a filter, a tab, Save) update in place.
+ if(keep!==true&&!back){document.body.classList.add("navanim");clearTimeout(route._t);route._t=setTimeout(()=>document.body.classList.remove("navanim"),700)}const {path,r,id}=hashParts();
  if(r==="landlord"){location.hash="#/account?role=landlord";return}
  if(r==="agent"){location.hash="#/account?role=agent";return}
  if(r==="search"){location.replace("#/");return}
