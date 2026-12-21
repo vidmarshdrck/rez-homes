@@ -243,6 +243,16 @@ const DB={
  apply(a){const x=get("apps",[]);const n={...a,id:uid(),status:"Submitted",created:now()};x.push(n);set("apps",x);return n},
  setAppStatus(id,status){set("apps",get("apps",[]).map(a=>a.id===id?{...a,status}:a))},
  // ----- tenant profile (optional fields; saved on the user) -----
+ // v7.2: public profile fields the person edits themselves (photo, bio, town, languages, whether to show WhatsApp).
+ saveProfile(p){const u=DB.user();if(!u)throw Error("Sign in first");const bio=String(p.bio||"").trim();if(bio.length>300)throw Error("Keep your bio under 300 characters");
+  if(!String(p.name||"").trim())throw Error("Add your name");DB.updateUser({name:String(p.name).trim(),bio,town:p.town||"",languages:String(p.languages||"").trim(),phone:String(p.phone||"").trim(),showPhone:!!p.showPhone,...(p.photo!==undefined?{photo:p.photo}:{})})},
+ publicProfile(id){const u=userById(id);if(!u||u.role==="admin"||u.role==="staff")return null;
+  const roles=u.roles||["tenant"],agentOk=!!(u.agent&&u.agent.status==="approved");
+  const cert=get("certs",[]).filter(c=>c.agentId===id&&!c.revoked&&c.expires>now()).sort((a,b)=>b.issued-a.issued)[0]||null;
+  const inspections=get("tasks",[]).filter(t=>t.agentId===id&&t.status==="approved").length;
+  return{id:u.id,name:u.name,photo:u.photo||"",bio:u.bio||"",town:u.town||(u.agent&&u.agent.baseCity)||"",languages:u.languages||"",memberSince:u.created,emailConfirmed:u.emailVerified!==false,
+   roles:roles.filter(r=>r!=="admin"),agent:agentOk?{certNo:cert?cert.no:null,areas:u.agent.areas||[],inspections}:null,
+   phone:u.showPhone&&(roles.includes("landlord")||roles.includes("agent"))?u.phone||"":"",listings:listings().filter(l=>l.owner===id&&l.status==="active")}},
  saveTenantProfile(p){DB.updateUser({profile:{...(DB.user()?.profile||{}),...p}})},
  // ----- acceptance -> notification (in-app now; email/SMS/WhatsApp at launch) -----
  acceptApplication(id,{viewingAt,note}={}){const a=get("apps",[]).find(x=>x.id===id);if(!a)throw Error("Application not found");

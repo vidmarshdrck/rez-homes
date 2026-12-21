@@ -486,3 +486,74 @@ body{overflow-x:clip}
 @media(min-width:1100px){.sbar{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(220px,1.4fr) auto;padding:16px 18px}.sf-go{grid-column:auto;width:auto;min-height:44px}}
 #homesearch{margin:0 0 8px}
 @media(max-width:759px){.home-stack>#homesearch{order:2}.home-stack>#provquick{order:3}.home-stack>#recwrap{order:4}.home-stack>#latest{order:5}.home-stack>#goals{order:6}.home-stack>#homecards{order:7}#homesearch .sbar{margin-bottom:8px}}
+/* ===== v7.2: profiles, log out, and a calmer type and tile system ===== */
+:root{--r:20px;--line:#E6EBE8;--shadow:0 1px 2px rgba(14,26,20,.04),0 8px 24px rgba(14,26,20,.06)}
+/* Type scale: one size per job, generous line height */
+body{font-size:16px;line-height:1.5}
+h1{line-height:1.08}
+h2{font-size:22px;line-height:1.2;letter-spacing:-.5px}
+h3{font-size:17px;line-height:1.3;letter-spacing:-.2px;margin:0 0 8px}
+.note{font-size:14px;line-height:1.55}
+.eyebrow{font-size:12px;letter-spacing:.06em}
+section>.sechead{margin-bottom:12px}
+@media(min-width:760px){h2{font-size:26px}}
+/* Tiles: same radius, shadow and padding everywhere; text and price line up */
+.card{border-radius:var(--r);box-shadow:var(--shadow)}
+.card.box,.box{padding:20px}
+.grid{align-items:stretch}
+.lcard{display:flex;flex-direction:column;height:100%;border:1px solid transparent;transition:transform .2s,box-shadow .2s,border-color .2s}
+@media(hover:hover){.lcard:hover{transform:translateY(-3px);box-shadow:0 14px 32px rgba(14,26,20,.12);border-color:var(--line)}}
+.lcard .ph{height:210px;flex:none}
+.lcard .cb{display:flex;flex-direction:column;gap:6px;flex:1;padding:16px 18px 18px}
+.lcard .cb h3{margin:0;font-size:17px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.6em}
+.lcard .cb .d{font-size:13px;line-height:1.45;color:var(--mut)}
+.lcard .pr{margin:auto 0 0;padding-top:8px;font-size:24px;letter-spacing:-.6px}
+.city{font-size:12px;letter-spacing:.02em;text-transform:none}
+.goal{display:grid;gap:6px;align-content:start;height:100%}
+.goal i{width:44px;height:44px;border-radius:14px;background:var(--g2);display:grid;place-items:center;font-size:22px}
+.goal b{margin:4px 0 0}
+.goalgrid,.homecards{align-items:stretch}
+.homecards .card{display:flex;flex-direction:column;gap:6px;height:100%}
+.homecards .card .pill{margin-top:auto;align-self:flex-start}
+.homecards h2{font-size:20px}
+/* Avatars */
+.avatar{border-radius:50%;object-fit:cover;flex:none;display:inline-block;background:var(--g2)}
+.avatar-i{display:inline-grid;place-items:center;background:var(--g);color:#fff;font-weight:800;box-shadow:inset 0 -3px 0 var(--gold)}
+.pbtn{overflow:hidden}.pbtn img{width:100%;height:100%;object-fit:cover;display:block}
+/* Log out in the header */
+.hdr-out{appearance:none;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font:700 13px Inter,system-ui,sans-serif;color:var(--ink);cursor:pointer;min-height:40px}
+.hdr-out:hover{border-color:#c33;color:#c33}
+@media(max-width:599px){.hdr-out{padding:8px 10px;font-size:12px;min-height:44px}.top .pill-gold.sm{display:none}}
+.logout{border-color:#f1c9c9!important;color:#a33!important}
+/* Account header */
+.prohead{display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px 16px;align-items:center;padding:18px;margin-bottom:16px}
+.prohead h1{font-size:24px;margin:2px 0}
+.prohead-b{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+@media(min-width:760px){.prohead{grid-template-columns:auto minmax(0,1fr) auto;padding:22px 24px}.prohead-b{grid-column:auto;justify-content:flex-end}.prohead h1{font-size:30px}}
+/* Public profile */
+.profile-page{padding:16px 0 8px;display:grid;gap:16px}
+.profile-page>*{margin:0}
+.pcover{overflow:hidden;padding:0}
+.pcover-band{height:110px;background:linear-gradient(120deg,var(--g),#0d5c35 60%,var(--gold))}
+.pcover-body{display:grid;gap:12px;padding:0 18px 20px;grid-template-columns:minmax(0,1fr)}
+.pcover-body>.avatar{margin-top:-56px;border:4px solid #fff;box-shadow:var(--shadow)}
+.pcover-t h1{font-size:28px;margin:0}
+.badges{display:flex;flex-wrap:wrap;gap:6px}
+.badge-r{font-size:12px;font-weight:700;padding:5px 10px;border-radius:999px;background:var(--bg);color:var(--ink)}
+.badge-r.r-landlord{background:var(--gold2);color:#7a5600}.badge-r.r-agent{background:#e6f0ff;color:#1d4ea8}.badge-r.r-ok{background:var(--g2);color:var(--g)}
+.pcover-a{display:flex;gap:8px;flex-wrap:wrap}
+@media(min-width:760px){.pcover-band{height:150px}.pcover-body{grid-template-columns:auto minmax(0,1fr) auto;align-items:end;gap:20px;padding:0 28px 24px}.pcover-body>.avatar{margin-top:-60px}.pcover-t h1{font-size:36px}}
+.pgrid{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);align-items:stretch}
+@media(min-width:760px){.pgrid{grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}}
+.pbio{margin:0;font-size:16px;line-height:1.6;white-space:pre-line}
+.pstats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pstats div{background:var(--bg);border-radius:14px;padding:12px 14px}.pstats b{display:block;font-size:26px;letter-spacing:-.6px}.pstats small{color:var(--mut);font-weight:600}
+/* Edit profile */
+.pedit{display:grid;gap:14px;max-width:760px}
+.pphoto{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.pedit .sf input,.pedit .sf textarea,.pedit .sf select{width:100%}
+.pedit textarea{resize:vertical}
+/* Listed by, on a listing page */
+.listedby{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:var(--bg)}
+.listedby small{display:block;color:var(--mut);font-size:12px}.listedby b{font-size:15px}
+.ach a{color:inherit}

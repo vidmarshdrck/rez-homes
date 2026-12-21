@@ -138,6 +138,48 @@ function listingsView(){
  bindSearchBar(()=>grid());
  grid();
 }
+/** v7.2: a person's public profile. Everyone sees the same page; the owner also gets an Edit button. Tenant details (job, household) stay private. */
+function publicProfileView(id){const me=DB.user(),pid=id==="me"&&me?me.id:id,p=DB.publicProfile(pid);
+ if(!p){app.innerHTML=`<div class="card box" style="margin-top:20px"><h3>This profile isn't available</h3><p class="note"><a href="#/" style="color:var(--g);font-weight:700">Back to REZ Homes</a></p></div>`;return}
+ const own=me&&me.id===p.id,RL={tenant:"Tenant",landlord:"Landlord",agent:"REZ agent"},prov=p.town?provinceOf(p.town):"";
+ app.innerHTML=`<div class="fade profile-page">
+ ${own?`<div class="status-banner">This is how other people see your profile. <a href="#/profile" style="font-weight:700;text-decoration:underline">Edit profile</a></div>`:""}
+ <section class="card pcover"><div class="pcover-band"></div><div class="pcover-body">${avatar(p,112)}
+  <div class="pcover-t"><h1>${esc(p.name)}</h1><p class="note" style="margin:2px 0 8px">${p.town?`${esc(p.town)}, ${esc(prov)} Province · `:""}Member since ${esc(D(p.memberSince))}</p>
+  <div class="badges">${p.roles.map(r=>`<span class="badge-r r-${r}">${RL[r]||r}</span>`).join("")}${p.emailConfirmed?`<span class="badge-r r-ok">✓ Email confirmed</span>`:""}${p.agent&&p.agent.certNo?`<span class="badge-r r-ok">✓ REZ certified · ${esc(p.agent.certNo)}</span>`:""}</div></div>
+  <div class="pcover-a">${own?`<a class="pill pill-green sm" href="#/profile">Edit profile</a>`:p.phone?`<a class="pill pill-green sm" target="_blank" rel="noopener" href="https://wa.me/${esc(String(p.phone).replace(/\D/g,"").replace(/^0/,"260"))}?text=${encodeURIComponent("Hi "+p.name.split(" ")[0]+", I found you on REZ Homes.")}">WhatsApp ${esc(p.name.split(" ")[0])}</a>`:""}</div></div></section>
+ <div class="pgrid">
+  <section class="card box"><h3>About</h3>${p.bio?`<p class="pbio">${esc(p.bio)}</p>`:`<p class="note" style="margin:0">${own?"Add a short bio so landlords, tenants and agents know who you are.":"No bio yet."}</p>`}
+   ${p.languages?`<p class="note" style="margin:10px 0 0"><b>Speaks:</b> ${esc(p.languages)}</p>`:""}</section>
+  ${p.agent?`<section class="card box"><h3>REZ agent</h3><div class="pstats"><div><b>${p.agent.inspections}</b><small>Inspections approved</small></div><div><b>${p.agent.areas.length||1}</b><small>Town${p.agent.areas.length===1?"":"s"} covered</small></div></div>${p.agent.areas.length?`<p class="note" style="margin:10px 0 0">Covers ${esc(p.agent.areas.join(", "))}</p>`:""}</section>`:""}
+  ${p.roles.includes("landlord")?`<section class="card box"><h3>Landlord</h3><div class="pstats"><div><b>${p.listings.length}</b><small>Home${p.listings.length===1?"":"s"} listed now</small></div><div><b>${p.listings.filter(vvv).length}</b><small>Verified by REZ</small></div></div></section>`:""}
+ </div>
+ ${p.listings.length?`<section><div class="sechead"><h2>Listed by ${esc(p.name.split(" ")[0])}</h2></div><div class="grid">${p.listings.map(card).join("")}</div></section>`:""}
+ </div>`;
+ bindPhotoCarousels(app);
+}
+/** v7.2: the owner edits their public profile: photo, name, bio, town, languages, phone and whether to show WhatsApp. */
+function profileEdit(){const u=DB.user();if(!u)return authView("in");if(!DB.isVerified(u))return verifyView();
+ let photo=u.photo||"";const canShowPhone=(u.roles||[]).some(r=>r==="landlord"||r==="agent");
+ app.innerHTML=`<div class="fade profile-page"><a href="#/account" class="note">← My account</a><h1 class="pagetitle">Edit profile</h1>
+ <form class="f card box pedit" id="pef">
+  <div class="pphoto"><span id="pav">${avatar({...u,photo},96)}</span><div><b>Profile photo</b><p class="note" style="margin:2px 0 8px">A clear photo of your face helps people trust you.</p><div class="btns"><label class="pill pill-ghost sm" for="pfile">Upload photo</label><input type="file" id="pfile" accept="image/*" hidden><button type="button" class="pill pill-ghost sm" id="prm"${photo?"":" hidden"}>Remove</button></div></div></div>
+  <label class="sf"><span>Full name</span><input name="name" required value="${esc(u.name||"")}"></label>
+  <label class="sf"><span>Bio <b id="bioN">${(u.bio||"").length}/300</b></span><textarea name="bio" rows="4" maxlength="300" placeholder="A few lines about you: what you do, what you're looking for or what you offer.">${esc(u.bio||"")}</textarea></label>
+  <div class="row"><label class="sf"><span>Town</span><select name="town"><option value="">Choose a town</option>${Object.entries(PROVINCES).map(([p,cs])=>`<optgroup label="${p}">${cs.map(c=>`<option${(u.town||(u.agent&&u.agent.baseCity))===c?" selected":""}>${c}</option>`).join("")}</optgroup>`).join("")}</select></label>
+  <label class="sf"><span>Languages</span><input name="languages" placeholder="e.g. English, Bemba, Nyanja" value="${esc(u.languages||"")}"></label></div>
+  <label class="sf"><span>Phone / WhatsApp</span><input name="phone" inputmode="tel" placeholder="e.g. 097..." value="${esc(u.phone||"")}"></label>
+  ${canShowPhone?`<label class="ck"><input type="checkbox" name="showPhone"${u.showPhone?" checked":""}> Show a WhatsApp button on my public profile</label>`:`<p class="note" style="margin:0">Your phone stays private. Landlords see it only when you apply to their property.</p>`}
+  <p class="note" id="perr" style="color:#c33;margin:0"></p>
+  <div class="btns"><button class="pill pill-green">Save profile</button><a class="pill pill-ghost" href="#/u/${esc(u.id)}">View public profile</a></div>
+ </form></div>`;
+ const f=$("#pef"),bio=f.querySelector("textarea");bio.oninput=()=>{$("#bioN").textContent=bio.value.length+"/300"};
+ $("#pfile").onchange=async e=>{const file=e.target.files[0];if(!file)return;try{photo=await compressAvatar(file);$("#pav").innerHTML=avatar({...u,photo},96);$("#prm").hidden=false}catch(x){toast("Couldn't read that photo")}};
+ $("#prm").onclick=()=>{photo="";$("#pav").innerHTML=avatar({...u,photo:""},96);$("#prm").hidden=true};
+ f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));try{DB.saveProfile({...d,showPhone:!!d.showPhone,photo});toast("Profile saved");location.hash="#/u/"+u.id}catch(x){$("#perr").textContent=x.message}};
+}
+/** Square-crops and shrinks a profile photo to 320px so it stays small. */
+function compressAvatar(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{const s=Math.min(i.width,i.height),c=document.createElement("canvas");c.width=c.height=320;c.getContext("2d").drawImage(i,(i.width-s)/2,(i.height-s)/2,s,s,0,0,320,320);res(c.toDataURL("image/jpeg",.8))};i.onerror=rej;i.src=r.result};r.onerror=rej;r.readAsDataURL(f)})}
 /** v7: plans and boost prices on their own page. */
 function pricingView(){
  app.innerHTML=`<div class="fade" style="padding-top:16px"><a href="#/" class="note">← Home</a><h1 class="pagetitle">Plans for landlords</h1>${pricingHTML()}
@@ -280,6 +322,7 @@ function detail(id){
    <div class="kv"><div><small>Monthly rent</small><b>${K(l.rent)}</b></div><div><small>Security deposit</small><b>${K(l.deposit)}</b></div><div><small>Upfront</small><b>${l.upfront} month(s)</b></div><div><small>Yard / plot</small><b style="font-size:15px">${esc(l.yard||"—")}</b></div></div>
    <p class="movein">Move-in cost: ${K(l.rent*l.upfront)} rent upfront + ${K(l.deposit)} deposit = <b>${K(l.rent*l.upfront+(+l.deposit))}</b></p>
    <div class="btns dact">${l.owner!==u?.id?`<button class="pill pill-green" id="apply">Apply</button>`:""}<button class="pill pill-ghost" id="sv">${saved?"♥ Saved":"♡ Save"}</button><a class="pill pill-ghost" id="enq" target="_blank" href="${wa("Hi, I'm interested in: "+l.title+" ("+l.city+") on REZ Homes")}">WhatsApp</a></div>
+   ${!l.sample&&DB.userById(l.owner)?(o=>`<a class="listedby" href="#/u/${esc(o.id)}">${avatar(o,40)}<span><small>Listed by</small><b>${esc(o.name)}</b></span></a>`)(DB.userById(l.owner)):""}
    <button class="role-quiet" id="rep">Report: doesn't match</button>
   </aside>
  </div>
@@ -337,9 +380,11 @@ function applySheet(l){const u=DB.user(),meets=(u.meets||{})[l.id]||[],pf=u.prof
   closeSheet();toast("Application sent");location.hash="#/account"};
 }
 // ---------- Applicant card (landlord) ----------
+/** v7.2: a person's photo, or their initials when they haven't added one. */
+const avatar=(u,size=48)=>u&&u.photo?`<img class="avatar" src="${esc(u.photo)}" alt="" width="${size}" height="${size}" style="width:${size}px;height:${size}px">`:`<span class="avatar avatar-i" style="width:${size}px;height:${size}px;font-size:${Math.round(size*.38)}px">${esc(initials(u&&u.name))}</span>`;
 const initials=n=>String(n||"?").split(/\s+/).map(x=>x[0]).slice(0,2).join("").toUpperCase();
 function applicantCard(a){const pct=a.criteriaTotal?Math.round(100*a.meets.length/a.criteriaTotal):100;
- return`<div class="appcard" data-app="${a.id}"><div class="ach"><div class="av">${esc(initials(a.name))}</div><div style="flex:1;min-width:0"><b>${esc(a.name)}</b><small class="note" style="display:block;margin:0">${esc(a.listingTitle)} · applied ${D(a.created)}</small></div><span class="st ${a.status==="Submitted"?"warn":a.status==="Declined"?"bad":""}">${esc(a.status==="Submitted"?"New":a.status)}</span></div>
+ const tu=DB.userById(a.tenant);return`<div class="appcard" data-app="${a.id}"><div class="ach">${tu?`<a href="#/u/${esc(tu.id)}">${avatar(tu,44)}</a>`:`<div class="av">${esc(initials(a.name))}</div>`}<div style="flex:1;min-width:0"><b>${tu?`<a href="#/u/${esc(tu.id)}">${esc(a.name)}</a>`:esc(a.name)}</b><small class="note" style="display:block;margin:0">${esc(a.listingTitle)} · applied ${D(a.created)}</small></div><span class="st ${a.status==="Submitted"?"warn":a.status==="Declined"?"bad":""}">${esc(a.status==="Submitted"?"New":a.status)}</span></div>
  <div class="facts"><span title="Occupation">${a.occupation==="student"?"🎓":a.occupation==="employed"?"💼":a.occupation==="self"?"🏪":"👤"} ${esc(OCCL[a.occupation]||"Not given")}${a.institution?` · ${esc(a.institution)}`:""}</span>
   <span title="Coming from">📍 From ${esc(a.fromTown||"not given")}</span><span title="Household">${a.household==="family"?"👪":a.household==="couple"?"👫":"🧍"} ${esc(hhText(a))}</span>
   <span class="${a.seen==="yes"?"seen":"view"}">${a.seen==="yes"?"✓ Already seen the property":a.seen==="no"?"🗓 Wants to view it first":"Viewing: not stated"}</span><span>📅 Move-in ${esc(a.moveIn||"—")}</span><span>📞 ${esc(a.phone)}</span></div>
@@ -433,12 +478,15 @@ function account(){const u=DB.user();if(!u)return authView("in");
  if(!accountRoleHeld(u,"landlord")&&!roleAppOpen(u,"landlord"))quiet.push(`<button type="button" class="role-quiet" id="applyLL">Become a landlord</button>`);
  if(!accountRoleHeld(u,"agent")&&!roleAppOpen(u,"agent"))quiet.push(`<button type="button" class="role-quiet" id="applyAG">Become an agent</button>`);
  const toggle=held.length>1?`<nav class="role-toggle${held.length===3?" is-three":""}" aria-label="Account role">${held.map((k,i)=>`${i?`<span class="role-dot" aria-hidden="true">·</span>`:""}<button type="button" class="role-word${k===role?" on":""}" data-role="${k}"${k===role?` aria-current="page"`:""}>${ACCT_LABEL[k]}</button>`).join("")}</nav>`:"";
- app.innerHTML=`<div class="fade acct" style="padding-top:20px"><div class="sechead"><h2>Hi, ${esc((u.name||"there").split(" ")[0])}</h2><button type="button" class="acct-signout" id="so">Sign out</button></div>
+ const town=u.town||(u.agent&&u.agent.baseCity)||"";
+ app.innerHTML=`<div class="fade acct" style="padding-top:20px">
+ <section class="card prohead">${avatar(u,72)}<div class="prohead-t"><p class="eyebrow" style="margin:0">My account</p><h1>${esc(u.name||"Hi there")}</h1><p class="note" style="margin:0">${esc(u.email)}${town?` · ${esc(town)}, ${esc(provinceOf(town))}`:""}</p></div>
+ <div class="prohead-b"><a class="pill pill-ghost sm" href="#/profile">Edit profile</a><a class="pill pill-ghost sm" href="#/u/${esc(u.id)}">View public profile</a><button type="button" class="pill pill-ghost sm logout" id="so">Log out</button></div></section>
  ${lines.length?`<div class="role-status">${lines.map(t=>typeof t==="string"?`<p class="role-pending">${esc(t)}</p>`:`<div class="card box role-pay"><p style="margin:0">${esc(t.t)}</p><button type="button" class="pill pill-green sm" data-paykind="${t.pay}">${t.pay==="landlord"?"Choose plan and pay":"Pay agent kit fee"}</button></div>`).join("")}</div>`:""}
  ${quiet.length?`<div class="role-apply">${quiet.join("")}</div>`:""}
  ${toggle}
  <div id="rolepanel"></div></div>`;
- $("#so").onclick=()=>{DB.signOut();toast("Signed out");route()};
+ $("#so").onclick=()=>{DB.signOut();toast("Logged out");location.hash="#/"};
  const tog=$(".role-toggle");if(tog)tog.onclick=e=>{const b=e.target.closest(".role-word");if(!b)return;const next=b.dataset.role;if(!held.includes(next)||next===role)return;DB.updateUser({lastRole:next});location.hash="#/account?role="+next};
  const aLL=$("#applyLL");if(aLL)aLL.onclick=()=>roleApplicationSheet("landlord");
  const aAG=$("#applyAG");if(aAG)aAG.onclick=()=>roleApplicationSheet("agent");
@@ -990,9 +1038,10 @@ function route(keep){if(keep!==true)closeSheet();const {path,r,id}=hashParts();
  if(r==="agent"){location.hash="#/account?role=agent";return}
  if(r==="search"){location.hash="#/listings";return}
  if(r==="agents"){location.hash="#/agent-info";return}
- clearMaps();if(keep!==true)scrollTo(0,0);({"":home,listings:listingsView,pricing:pricingView,contact:contactView,map:mapView,saved:savedView,account,admin,inbox,"agent-info":agentInfoPage,cert:()=>certView(id),l:()=>detail(id)}[r]||home)();
+ clearMaps();if(keep!==true)scrollTo(0,0);({"":home,profile:profileEdit,u:()=>publicProfileView(id),listings:listingsView,pricing:pricingView,contact:contactView,map:mapView,saved:savedView,account,admin,inbox,"agent-info":agentInfoPage,cert:()=>certView(id),l:()=>detail(id)}[r]||home)();
  document.querySelectorAll(".bnav a,.dnav a").forEach(a=>{const key=(a.getAttribute("href")||"").replace(/^#\/?/,"").split("?")[0].split("/")[0];a.classList.toggle("on",key===r)});
- const u=DB.user(),pb=$("#pbtn");if(pb){pb.textContent=u?(u.name||"?")[0].toUpperCase():"☺";pb.href=!u?"#/account":isStaff(u)?"#/admin":"#/account"+(u.lastRole?`?role=${u.lastRole}`:"");pb.title=u?"My profile":"Sign in"}
+ const u=DB.user(),pb=$("#pbtn");const ho=$("#hdrOut");if(ho){ho.hidden=!u;ho.onclick=()=>{DB.signOut();toast("Logged out");location.hash="#/";route()}}
+ if(pb){pb.innerHTML=u?(u.photo?`<img src="${esc(u.photo)}" alt="">`:esc((u.name||"?")[0].toUpperCase())):"☺";pb.href=!u?"#/account":isStaff(u)?"#/admin":"#/account"+(u.lastRole?`?role=${u.lastRole}`:"");pb.title=u?"My profile":"Sign in"}
  route2();
 }
 addEventListener("hashchange",()=>route());route();
