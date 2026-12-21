@@ -70,7 +70,7 @@ const DEMO_USERS=[
  {id:"demo-tenant",name:"Bwalya Tenant",email:"tenant@demo.rezhomes",role:"tenant",roles:["tenant"],phone:"+260970000102",profile:{occupation:"student",institution:"Copperbelt University",fromTown:"Kitwe",household:"single",adults:1,children:0}},
  {id:"demo-landlord",name:"Chileshe Landlord",email:"landlord@demo.rezhomes",role:"landlord",roles:["tenant","landlord"],phone:"+260970000103",plan:"landlord"},
  {id:"demo-agent",name:"Mwila Agent",email:"agent@demo.rezhomes",role:"agent",roles:["tenant","agent"],phone:"+260970000104",agentId:"REZ-AG-DEMO01"}];
-function ensureDemoSeed(){const n=now(),DAY=864e5;let us=get("users",[]);const pw=C.DEMO_PASSWORD||("demo-"+uid()+uid());
+function ensureDemoSeed(){if(!C.DEMO_LOGINS)return;const n=now(),DAY=864e5;let us=get("users",[]);const pw=C.DEMO_PASSWORD||("demo-"+uid()+uid());
  DEMO_USERS.forEach(d=>{const ex=us.find(u=>u.id===d.id);if(ex){if(C.DEMO_PASSWORD&&ex.password!==C.DEMO_PASSWORD)ex.password=C.DEMO_PASSWORD;return}
   const u={...d,password:pw,demo:true,google:false,emailVerified:true,plan:d.plan||"starter",subPaidUntil:d.plan?n+30*DAY:0,saved:[],trips:[],meets:{},created:n-7*DAY};
   if(d.id==="demo-agent"){const ll=[-12.81,28.21];u.agent={status:"approved",email:d.email,nrc:"",experienceYears:4,experience:"Demo agent based in Kitwe",licenceType:"none",docs:[{id:"ddemo",name:"ID.jpg",kind:"id_document",size:0,uploadedAt:n}],baseCity:"Kitwe",areas:["Kitwe","Ndola","Chingola"],availability:["Saturdays"],lat:ll[0],lng:ll[1],locSource:"city",agreementAt:n,agreementVersion:C.AGENT_AGREEMENT_VERSION,submittedAt:n-7*DAY,reviewedAt:n-6*DAY,reviewedBy:"Mutale Admin",kit:{status:"collected",items:C.AGENT_KIT||[]}}}
