@@ -905,3 +905,7 @@ a.pill[href*="wa.me"]::before,a.pill[href*="whatsapp"]::before{content:"";width:
 #sheet .seg.wrapseg button.on{background:var(--g);color:#fff}
 .agentpage{max-width:none}#agjoin{scroll-margin-top:84px}
 @media(min-width:900px){.agsec{display:grid;grid-template-columns:minmax(200px,280px) minmax(0,1fr);column-gap:48px;align-items:start}.agsec h2{grid-row:1/5}.agsec>*:not(h2){grid-column:2}}
+
+/* v8.6: pop-ups sit above the map */
+#sheet{z-index:2000!important}#toast{z-index:2100}
+.reqbox .ck{min-height:40px}
