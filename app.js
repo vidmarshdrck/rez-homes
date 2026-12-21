@@ -92,6 +92,7 @@ function home(){
  <section class="carousel" id="car">${SLIDES.map((s,i)=>`<div class="slide${i?"":" on"}" style="background-image:url('${s[0]}')"></div>`).join("")}
  <div class="ovl"><p class="eyebrow">Rentals · Boarding houses · Shops · Zambia</p><h1 id="hl">${SLIDES[0][1]}</h1><p class="lead">Student rooms, family homes and shops. Deposit, upfront months and requirements shown before you visit.</p><a class="pill pill-gold" href="#/listings">Search homes</a></div>
  <div class="dots">${SLIDES.map((_,i)=>`<i class="${i?"":"on"}"></i>`).join("")}</div></section>
+ <section id="homesearch" aria-label="Search homes">${searchBar(true)}</section>
  <section id="provquick" aria-label="Browse by province"><div class="sechead"><h2>Browse by province</h2></div><div class="chips">${Object.keys(PROVINCES).map(p=>`<a class="chip" href="#/listings?province=${encodeURIComponent(p)}">${p}</a>`).join("")}</div></section>
  <div id="recwrap">${recMarquee(homeCtx())}</div>
  <section id="latest"><div class="sechead"><h2>Latest homes</h2><a class="pill pill-ghost sm" href="#/listings">See all ${all.length} homes</a></div><div class="grid">${latest.map(card).join("")||`<p class="empty">No listings yet.</p>`}</div></section>
@@ -106,6 +107,25 @@ function home(){
  timer=setInterval(()=>{sl[i].classList.remove("on");dt[i].classList.remove("on");i=(i+1)%sl.length;sl[i].classList.add("on");dt[i].classList.add("on");$("#hl").innerHTML=SLIDES[i][1]},4500);
  bindPhotoCarousels(app);
  bindMarquee($("#recwrap"));
+ bindSearchBar();
+}
+/** v7: compact search: province, town, type, price range on the left and a max-budget slider on the right. */
+function searchBar(withButton){const prov=F.provinces[0]||"",towns=prov?PROVINCES[prov]:CITIES;
+ return`<form class="sbar card" id="sbar" onsubmit="return false">
+ <label class="sf"><span>Province</span><select id="sProv"><option value="">All provinces</option>${Object.keys(PROVINCES).map(p=>`<option${p===prov?" selected":""}>${p}</option>`).join("")}</select></label>
+ <label class="sf"><span>Town</span><select id="sTown"><option value="">All towns</option>${towns.map(c=>`<option${F.cities[0]===c?" selected":""}>${c}</option>`).join("")}</select></label>
+ <label class="sf sf-type"><span>Type</span><select id="sType"><option value="">Any type</option>${Object.entries(TYPES).map(([k,v])=>`<option value="${k}"${F.types[0]===k?" selected":""}>${v}</option>`).join("")}</select></label>
+ <label class="sf"><span>Price range</span><select id="sPrice"><option value="">Any price</option>${PRICES.map((p,i)=>`<option value="${i}"${F.price===i?" selected":""}>${p[0]}</option>`).join("")}</select></label>
+ <label class="sf sf-bud"><span>Max budget <b id="sMaxL">${F.max>=20000?"Any":K(F.max)}</b></span><input type="range" id="sMax" min="500" max="20000" step="250" value="${F.max}" aria-label="Maximum monthly rent"></label>
+ ${withButton?`<button class="pill pill-green sf-go" id="sGo">Search</button>`:""}
+ </form>`}
+function bindSearchBar(onChange){
+ const read=()=>{const p=$("#sProv").value,t=$("#sTown").value,ty=$("#sType").value,pr=$("#sPrice").value;F.provinces=p?[p]:[];F.cities=t&&(!p||provinceOf(t)===p)?[t]:[];F.types=ty?[ty]:[];F.price=pr===""?null:+pr;F.max=+$("#sMax").value};
+ $("#sProv").onchange=()=>{read();const p=F.provinces[0],towns=p?PROVINCES[p]:CITIES;$("#sTown").innerHTML=`<option value="">All towns</option>`+towns.map(c=>`<option${F.cities[0]===c?" selected":""}>${c}</option>`).join("");read();onChange&&onChange()};
+ ["#sTown","#sType","#sPrice"].forEach(id=>$(id).onchange=()=>{read();onChange&&onChange()});
+ $("#sMax").oninput=e=>{F.max=+e.target.value;$("#sMaxL").textContent=F.max>=20000?"Any":K(F.max)};
+ $("#sMax").onchange=()=>{read();onChange&&onChange()};
+ const go=$("#sGo");if(go)go.onclick=()=>{read();location.hash="#/listings"};
 }
 /** v7: All homes, with search and filters, on its own page. Filters update the list in place without moving the page. */
 function listingsView(){
@@ -113,25 +133,9 @@ function listingsView(){
  if(qp&&PROVINCES[qp]&&!(F.provinces.length===1&&F.provinces[0]===qp)){F.provinces=[qp];F.cities=F.cities.filter(c=>provinceOf(c)===qp);history.replaceState(null,"","#/listings")}
  const shownCities=F.provinces.length?CITIES.filter(c=>F.provinces.includes(provinceOf(c))):CITIES;
  app.innerHTML=`<div class="fade listpage"><div class="sechead" style="padding-top:16px"><h1 class="pagetitle">All homes</h1><span class="note" id="lcount" style="margin:0"></span></div>
- <form id="search" class="card search home-search" onsubmit="return false">
-  <span class="lbl">Province</span><div class="chips" id="provChips">${["All",...Object.keys(PROVINCES)].map(p=>`<button type="button" class="chip${(p==="All"?!F.provinces.length:F.provinces.includes(p))?" on":""}" data-p="${p}">${p}</button>`).join("")}</div>
-  <span class="lbl">Town</span><div class="chips" id="cityChips">${["All",...shownCities].map(c=>`<button type="button" class="chip${(c==="All"?!F.cities.length:F.cities.includes(c))?" on":""}" data-c="${c}">${c}</button>`).join("")}</div>
-  <span class="lbl">Type</span><div class="fl" id="typeT">${Object.entries(TYPES).map(([k,v])=>`<button type="button" class="chip t${F.types.includes(k)?" on":""}" data-t="${k}">${v}</button>`).join("")}</div>
-  <span class="lbl">Price</span><div class="dd"><button type="button" class="ddb" id="ddb"><span id="ddl">${F.price!=null?PRICES[F.price][0]:F.max<20000?"Up to "+K(F.max):"Any price"}</span><span>▾</span></button>
-   <div class="ddp hide" id="ddp"><div class="fl">${PRICES.map((p,i)=>`<button type="button" class="chip pr${F.price===i?" on":""}" data-i="${i}">${p[0]}</button>`).join("")}</div>
-   <span class="lbl">Max rent: <b id="mx">${K(F.max)}</b></span><input type="range" id="rng" min="500" max="20000" step="250" value="${F.max}">
-   <div class="btns" style="margin-top:10px"><button type="button" class="pill pill-ghost sm" id="pclr">Clear</button><button type="button" class="pill pill-green sm" id="pok">Apply</button></div></div></div>
- </form>
+ ${searchBar(false)}
  <section id="listings"><p class="note">Verified means a REZ agent visited and checked the property. Free to browse.</p><div id="grid" class="grid"></div></section></div>`;
- const redraw=()=>{const y=scrollY;listingsView();scrollTo(0,y)};
- $("#provChips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const p=b.dataset.p;if(p==="All")F.provinces=[];else F.provinces=F.provinces.includes(p)?F.provinces.filter(x=>x!==p):[...F.provinces,p];F.cities=F.cities.filter(c=>!F.provinces.length||F.provinces.includes(provinceOf(c)));redraw()};
- $("#cityChips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const c=b.dataset.c;if(c==="All")F.cities=[];else F.cities=F.cities.includes(c)?F.cities.filter(x=>x!==c):[...F.cities,c];redraw()};
- $("#typeT").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;const t=b.dataset.t;F.types=F.types.includes(t)?F.types.filter(x=>x!==t):[...F.types,t];b.classList.toggle("on");grid()};
- const p=$("#ddp");$("#ddb").onclick=()=>p.classList.toggle("hide");
- p.querySelectorAll(".pr").forEach(b=>b.onclick=()=>{p.querySelectorAll(".pr").forEach(x=>x.classList.remove("on"));b.classList.add("on");F.price=+b.dataset.i;});
- $("#rng").oninput=e=>{F.max=+e.target.value;$("#mx").textContent=K(F.max)};
- $("#pclr").onclick=()=>{F.price=null;F.max=20000;redraw()};
- $("#pok").onclick=()=>{p.classList.add("hide");$("#ddl").textContent=F.price!=null?PRICES[F.price][0]:F.max<20000?"Up to "+K(F.max):"Any price";grid()};
+ bindSearchBar(()=>grid());
  grid();
 }
 /** v7: plans and boost prices on their own page. */
@@ -142,7 +146,7 @@ function pricingView(){
 }
 /** v7: contact on its own page. */
 function contactView(){
- app.innerHTML=`<div class="fade" style="padding-top:16px;max-width:640px;margin:0 auto"><a href="#/" class="note">← Home</a><h1 class="pagetitle">Contact REZ</h1>
+ app.innerHTML=`<div class="fade widepage" style="padding-top:16px"><a href="#/" class="note">← Home</a><h1 class="pagetitle">Contact REZ</h1>
  <section id="contact" class="card cta"><h2>Need a hand?</h2><p>Listing a home or looking for one — message us on WhatsApp.</p><a class="pill pill-gold" href="${wa("Hi REZ, I'd like to list my property / ask about a rental.")}" target="_blank" rel="noopener">Chat on WhatsApp</a><p class="note light">REZ customer service · ${esc(CFG.WHATSAPP_DISPLAY)}</p></section></div>`;
 }
 /** v7: recommended homes as a moving strip. Featured (boosted) homes come first. */
@@ -265,17 +269,29 @@ function detail(id){
  if(l.owner!==u?.id&&!isStaff(u))DB.trackView(id);
  // carousels bound after HTML set
  const meets=(u?.meets||{})[id]||[],saved=u?.saved?.includes(id);
- app.innerHTML=`<div class="detail fade"><a href="#/" class="note">← Back</a>${l.status!=="active"?`<div class="status-banner" style="margin:8px 0">Not public yet: ${esc(SLABEL[l.status])}. Only you and REZ staff can see this.</div>`:""}<div class="detail-hero">${photoCarousel(l.photos,{hero:true})}${tags(l)}</div>
- <div class="dgrid"><div><p class="city" style="margin-top:16px">${esc(l.city)}${provinceOf(l.city)?`, ${esc(provinceOf(l.city))} Province`:""} · ${TYPES[l.type]||""} · ${esc(l.address)}</p><h2>${esc(l.title)}</h2>
- <div class="kv"><div><small>Monthly rent</small><b>${K(l.rent)}</b></div><div><small>Security deposit</small><b>${K(l.deposit)}</b></div><div><small>Upfront</small><b>${l.upfront} month(s)</b></div><div><small>Yard / plot</small><b style="font-size:15px">${esc(l.yard||"—")}</b></div></div>
- ${l.leavingDate?`<div class="card box"><b>Available from ${esc(D(l.leavingDate))}</b><p class="note" style="margin:4px 0 0">The current tenant is moving out. Apply now to be next.</p></div>`:""}
- ${vvv(l)&&!l.sample&&l.inspection?`<div class="card box"><h3 class="vh">Verified</h3><p class="note" style="margin:0">Inspected by ${esc(l.inspection.inspector)} on ${esc(D(l.inspection.date))}. Photos and claims checked on site.${l.verifiedUntil?` Valid until ${esc(D(l.verifiedUntil))}.`:""}</p></div>`:""}
- <div class="card box"><small class="note">Move-in cost estimate: ${K(l.rent*l.upfront)} rent upfront + ${K(l.deposit)} deposit = <b>${K(l.rent*l.upfront+(+l.deposit))}</b></small></div>
- <div class="card box"><h3>Do you meet the criteria?</h3>${(l.criteria||[]).map((c,i)=>`<label class="ck"><input type="checkbox" data-i="${i}" ${meets.includes(i)?"checked":""} ${u?"":"disabled"}>${esc(c)}</label>`).join("")||"<p class='note'>No special requirements.</p>"}
- <p class="note" id="mt">${u?`You meet ${meets.length} of ${(l.criteria||[]).length}.`:'<a href="#/account" style="color:var(--g);font-weight:700">Sign in</a> to check criteria and apply.'}</p>
- <div class="btns">${l.owner!==u?.id?`<button class="pill pill-green" id="apply">Apply</button>`:""}<button class="pill pill-ghost" id="sv">${saved?"♥ Saved":"♡ Save"}</button><a class="pill pill-ghost" id="enq" target="_blank" href="${wa("Hi, I'm interested in: "+l.title+" ("+l.city+") on REZ Homes")}">WhatsApp</a><button class="pill pill-ghost sm" id="rep">Report: doesn't match</button></div></div>
- <div class="card box"><h3>Amenities</h3><div class="fl">${(l.amenities||[]).map(a=>`<span class="chip">${esc(a)}</span>`).join("")||"<p class='note'>Not listed.</p>"}</div></div></div>
- <div><div class="card box"><h3>Location</h3><div class="mini" id="mini"></div><button class="pill pill-gold" style="width:100%;margin-top:12px" id="dir">Directions</button><a class="pill pill-ghost" style="width:100%;margin-top:8px" id="sv3d" target="_blank" rel="noopener" href="${sv3d(l)}">🧭 View in 3D / Street View</a><p class="note" style="margin:6px 0 0;font-size:12px">Street View coverage varies in Zambia. No imagery? <a href="${sat3d(l)}" target="_blank" rel="noopener" id="sat3d" style="color:var(--g);font-weight:700">Open 3D satellite view</a>. Use the layer button on the map for satellite.</p></div></div></div>${recHTML("Similar homes","Same city, type or price range",recommend({cities:[l.city],types:[l.type],rent:l.rent},3,l.id))}</div>`;
+ const prov=provinceOf(l.city);
+ app.innerHTML=`<div class="detail fade"><a href="#/listings" class="note">← All homes</a>${l.status!=="active"?`<div class="status-banner" style="margin:8px 0">Not public yet: ${esc(SLABEL[l.status])}. Only you and REZ staff can see this.</div>`:""}
+ <div class="dtop">
+  <div class="detail-hero">${photoCarousel(l.photos,{hero:true})}${tags(l)}</div>
+  <aside class="dsum card box">
+   <p class="city" style="margin:0">${esc(l.city)}${prov?`, ${esc(prov)} Province`:""} · ${TYPES[l.type]||""}</p>
+   <h1 class="dtitle">${esc(l.title)}</h1>
+   <p class="note" style="margin:0">${esc(l.address)}</p>
+   <div class="kv"><div><small>Monthly rent</small><b>${K(l.rent)}</b></div><div><small>Security deposit</small><b>${K(l.deposit)}</b></div><div><small>Upfront</small><b>${l.upfront} month(s)</b></div><div><small>Yard / plot</small><b style="font-size:15px">${esc(l.yard||"—")}</b></div></div>
+   <p class="movein">Move-in cost: ${K(l.rent*l.upfront)} rent upfront + ${K(l.deposit)} deposit = <b>${K(l.rent*l.upfront+(+l.deposit))}</b></p>
+   <div class="btns dact">${l.owner!==u?.id?`<button class="pill pill-green" id="apply">Apply</button>`:""}<button class="pill pill-ghost" id="sv">${saved?"♥ Saved":"♡ Save"}</button><a class="pill pill-ghost" id="enq" target="_blank" href="${wa("Hi, I'm interested in: "+l.title+" ("+l.city+") on REZ Homes")}">WhatsApp</a></div>
+   <button class="role-quiet" id="rep">Report: doesn't match</button>
+  </aside>
+ </div>
+ <div class="dcols">
+  ${vvv(l)&&!l.sample&&l.inspection?`<div class="card box"><h3 class="vh">Verified</h3><p class="note" style="margin:0">Inspected by ${esc(l.inspection.inspector)} on ${esc(D(l.inspection.date))}. Photos and claims checked on site.${l.verifiedUntil?` Valid until ${esc(D(l.verifiedUntil))}.`:""}</p></div>`:""}
+  ${l.leavingDate?`<div class="card box"><b>Available from ${esc(D(l.leavingDate))}</b><p class="note" style="margin:4px 0 0">The current tenant is moving out. Apply now to be next.</p></div>`:""}
+  <div class="card box"><h3>Do you meet the criteria?</h3>${(l.criteria||[]).map((c,i)=>`<label class="ck"><input type="checkbox" data-i="${i}" ${meets.includes(i)?"checked":""} ${u?"":"disabled"}>${esc(c)}</label>`).join("")||"<p class='note'>No special requirements.</p>"}
+  <p class="note" id="mt">${u?`You meet ${meets.length} of ${(l.criteria||[]).length}.`:'<a href="#/account" style="color:var(--g);font-weight:700">Sign in</a> to check criteria and apply.'}</p></div>
+  <div class="card box"><h3>Amenities</h3><div class="fl">${(l.amenities||[]).map(a=>`<span class="chip">${esc(a)}</span>`).join("")||"<p class='note'>Not listed.</p>"}</div></div>
+  <div class="card box dloc"><h3>Location</h3><div class="mini" id="mini"></div><button class="pill pill-gold" style="width:100%;margin-top:12px" id="dir">Directions</button><a class="pill pill-ghost" style="width:100%;margin-top:8px" id="sv3d" target="_blank" rel="noopener" href="${sv3d(l)}">🧭 View in 3D / Street View</a><p class="note" style="margin:6px 0 0;font-size:12px">Street View coverage varies in Zambia. No imagery? <a href="${sat3d(l)}" target="_blank" rel="noopener" id="sat3d" style="color:var(--g);font-weight:700">Open 3D satellite view</a>.</p></div>
+ </div>
+ ${recHTML("Similar homes","Same town, type or price range",recommend({cities:[l.city],types:[l.type],rent:l.rent},4,l.id))}</div>`;
  const m=mkMap("mini",[l.lat,l.lng],15,true);L.marker([l.lat,l.lng]).addTo(m);
  bindPhotoCarousels(app);
  $("#dir").onclick=()=>dirSheet(l);
@@ -434,7 +450,7 @@ function account(){const u=DB.user();if(!u)return authView("in");
 /** Tenant panel: about, applications, saved, notifications. */
 function renderTenantPanel(u){
  const apps=DB.applications().filter(a=>a.tenant===u.id);
- $("#rolepanel").innerHTML=`<div class="role-panel">
+ $("#rolepanel").innerHTML=`<div class="role-panel tenant-grid">
  <div class="card box"><h3>Your account</h3><p>${esc(u.email)}${u.google?" · Google":u.apple?" · Apple":" · email confirmed"}</p>
  <form class="f" id="pf" style="margin:10px 0"><input name="phone" placeholder="Phone / WhatsApp (e.g. 097...)" value="${esc(u.phone||"")}"><button class="pill pill-ghost sm">Save phone</button></form></div>
  ${tenantProfileHTML(u)}
@@ -552,9 +568,7 @@ function authView(mode){
  <input name="email" type="email" required placeholder="Email"><input name="password" type="password" required minlength="6" placeholder="Password (min 6)">
  <p class="note" id="err" style="color:#c33;margin:0"></p><button class="pill pill-green">${mode==="up"?"Create account":"Sign in"}</button></form>
  <p class="note" style="margin:10px 0 0">${mode==="up"?"With email, we'll ask you to confirm your address before you apply, save or list. ":""}New accounts start as tenants. Apply to become a landlord or agent from your account.</p>
- ${CFG.DEMO_LOGINS?`<div class="demobox"><b>Try a demo account</b><p class="note" style="margin:2px 0 8px">Preview only. Opens a ready-made account for each role.</p><div class="demogrid">${DB.demoUsers().map(d=>`<button type="button" class="pill pill-ghost sm" data-demo="${d.id.replace("demo-","")}">${esc({admin:"Admin",tenant:"Tenant",landlord:"Landlord",agent:"Agent"}[d.id.replace("demo-","")])}<small>${esc(d.email)}</small></button>`).join("")}</div></div>`:""}
  </div></div>`;
- app.querySelectorAll("[data-demo]").forEach(b=>b.onclick=()=>{try{const u=DB.demoSignIn(b.dataset.demo);toast("Signed in as "+u.name);location.hash=b.dataset.demo==="admin"?"#/admin":"#/account?role="+b.dataset.demo;route()}catch(x){toast(x.message)}});
  $("#mode").onclick=e=>{const b=e.target.closest("button");if(b)authView(b.dataset.m)};
  $("#auth").onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));try{mode==="up"?DB.signUp({...d,role:"tenant"}):DB.signIn(d.email,d.password);toast("Welcome!");route()}catch(x){$("#err").textContent=x.message}};
  // Google and Apple sign-in are stand-ins until Supabase Auth is connected. Their emails count as confirmed.
@@ -838,7 +852,7 @@ function agentView(){const u=DB.user();
 
 /** Public page explaining how REZ agents work — no commission amounts. */
 function agentInfoPage(){
- app.innerHTML=`<div class="fade" style="padding-top:20px;max-width:720px;margin:0 auto">
+ app.innerHTML=`<div class="fade widepage" style="padding-top:20px">
  <a href="#/" class="note">← Back</a>
  <h1 style="margin-top:12px">REZ agents</h1>
  <p class="lead">Approved agents inspect listings so tenants can trust what they see.</p>

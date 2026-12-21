@@ -447,3 +447,42 @@ body{overflow-x:clip}
 .demogrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .demogrid .pill{flex-direction:column;gap:2px;width:100%;min-height:56px;padding:10px}
 .demogrid small{font-weight:500;font-size:11px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;max-width:100%}
+/* ===== v7.1: pages use the full width; compact search ===== */
+/* Listing page: photos left, price and actions right; details in a row underneath */
+.detail{max-width:none!important}
+.dtop{display:grid;gap:16px;margin-top:10px}
+.dtop .detail-hero{margin:0}
+.dsum{display:grid;gap:10px;align-content:start;padding:18px}
+.dtitle{font-size:26px;line-height:1.15;letter-spacing:-.6px;margin:2px 0 0}
+.dsum .kv{margin:6px 0 0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.dsum .kv div{background:var(--bg)}
+.movein{margin:0;font-size:14px;color:var(--mut)}.movein b{color:var(--ink)}
+.dact .pill{flex:1 1 auto}
+.dcols{display:grid;gap:16px;margin-top:16px;grid-template-columns:minmax(0,1fr);align-items:start}
+.dcols .card{margin:0}
+@media(min-width:760px){.dcols{grid-template-columns:repeat(2,minmax(0,1fr))}.dtitle{font-size:32px}}
+@media(min-width:1024px){
+  .dtop{grid-template-columns:minmax(0,1.7fr) minmax(340px,1fr);gap:24px;align-items:start}
+  .dtop .pcar.phero{min-height:480px}
+  .dsum{position:sticky;top:84px;padding:24px}
+  .dcols{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+}
+/* Account, agent info and contact pages spread their cards across the screen */
+.acct{max-width:none!important}
+@media(min-width:1024px){.tenant-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}.tenant-grid>.card{margin:0}}
+.widepage{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);align-items:start}
+.widepage>*{margin:0}
+@media(min-width:760px){.widepage{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}.widepage>:not(.card){grid-column:1/-1}}
+/* Compact search bar: province, town, type, price range, budget slider */
+.sbar{display:grid;gap:10px 12px;padding:14px;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;margin-bottom:20px}
+.sf{display:grid;gap:4px;min-width:0}
+.sf>span{font-size:12px;font-weight:700;color:var(--mut)}
+.sf>span b{color:var(--g)}
+.sf select{width:100%;min-height:44px;padding:10px 34px 10px 12px;font:600 15px Inter,system-ui,sans-serif;border-radius:12px;background:var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2355665E' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 12px center}
+.sf input[type=range]{width:100%;min-height:44px;accent-color:var(--g)}
+.sf-type,.sf-go{grid-column:1/-1}
+.sf-go{width:100%}
+@media(min-width:760px){.sbar{grid-template-columns:repeat(3,minmax(0,1fr))}.sf-type{grid-column:auto}}
+@media(min-width:1100px){.sbar{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(220px,1.4fr) auto;padding:16px 18px}.sf-go{grid-column:auto;width:auto;min-height:44px}}
+#homesearch{margin:0 0 8px}
+@media(max-width:759px){.home-stack>#homesearch{order:2}.home-stack>#provquick{order:3}.home-stack>#recwrap{order:4}.home-stack>#latest{order:5}.home-stack>#goals{order:6}.home-stack>#homecards{order:7}#homesearch .sbar{margin-bottom:8px}}
