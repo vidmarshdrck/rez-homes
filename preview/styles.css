@@ -919,3 +919,4 @@ a.pill[href*="wa.me"]::before,a.pill[href*="whatsapp"]::before{content:"";width:
 .demorole[aria-checked="true"]{border-color:var(--g);box-shadow:0 0 0 3px var(--g2);background:#fbfefc}
 .demoform{display:grid;gap:12px}.demoform h2{font-size:20px;margin:0}
 @media(min-width:760px){.demoroles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.demoform[hidden]{display:none}
