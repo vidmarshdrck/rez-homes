@@ -48,6 +48,8 @@ window.REZ_CONFIG = {
   DEMO_PASSWORD: "",
   // Where this copy keeps its data in the browser. The web preview at /preview/ uses its own prefix so it never mixes with the live site.
   STORAGE_PREFIX: "rezpv_",
+  // Shared online database (Supabase). Off here; the preview build switches it on for the demo accounts.
+  SHARED_DB: { url: "https://vqqiphmgwuktbmhnxyxc.supabase.co", ref: "vqqiphmgwuktbmhnxyxc", key: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZxcWlwaG1nd3VrdGJtaG54eXhjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgwMDAyOTksImV4cCI6MjExMzU3NjI5OX0.lkXH76qo6_coaK_0VQThIXjZ1Vbds0UzsNvg2HGLo7Q" },
   // Payment order: mobile money first, Binance (crypto), PayPal last. No account numbers or wallet addresses in the UI.
   PAY_METHODS: [
     { id: "mtn", name: "MTN Mobile Money", icon: "📱", color: "#FFCB05", group: "mobile" },

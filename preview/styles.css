@@ -909,3 +909,13 @@ a.pill[href*="wa.me"]::before,a.pill[href*="whatsapp"]::before{content:"";width:
 /* v8.6: pop-ups sit above the map */
 #sheet{z-index:2000!important}#toast{z-index:2100}
 .reqbox .ck{min-height:40px}
+/* v9: demo profile picker (preview). Pick a profile, then sign in with its email and password. */
+.demopick{max-width:720px;margin:0 auto;padding:16px 0 32px;display:grid;gap:16px}
+.demopick>.note{text-wrap:pretty;margin:0}
+.demoroles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.demorole{display:grid;gap:4px;text-align:left;padding:16px;border-radius:18px;border:1.5px solid #dfe6e2;background:#fff;font:inherit;color:var(--ink);cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.demorole b{font-size:17px}.demorole span{font-size:14px;color:var(--mut);font-weight:600}.demorole small{font-size:13px;color:var(--mut);line-height:1.4;text-wrap:pretty}
+.demorole:hover{border-color:#b9cbc1}.demorole:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.demorole[aria-checked="true"]{border-color:var(--g);box-shadow:0 0 0 3px var(--g2);background:#fbfefc}
+.demoform{display:grid;gap:12px}.demoform h2{font-size:20px;margin:0}
+@media(min-width:760px){.demoroles{grid-template-columns:repeat(4,minmax(0,1fr))}}
