@@ -1,6 +1,14 @@
 # REZ Homes: change history
 Property listings and advertising for Zambia. No investment product.
 
+## v9 (23 Dec 2026): shared database on the preview
+- The preview now keeps its data in one shared Supabase database (project "rez-homes"), one row per record in `rez_rows`.
+  Every device and every demo account sees the same listings, applications and reviews. The live site still uses this browser only.
+- New demo page (`preview/#/demo`): pick a profile (admin, tenant, landlord or agent), then sign in with its email and password.
+  The first password typed for a demo profile becomes its password (Supabase Auth; set up by the `rez-demo-claim` function).
+- Passwords never go into the rows. Only the four demo accounts can read or change rows.
+- Files: `shared-db.js` (preview only), `supabase/preview_shared_rows.sql`, `supabase/functions/rez-demo-claim/`.
+
 ## Newcomer commands
 ```bash
 # Open the site locally (no build step)

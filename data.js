@@ -266,8 +266,9 @@ const DB={
  viewlog:()=>get("viewlog",[]),
  // ----- accounts -----
  users, userById,
- user:()=>{const id=get("session",null),u=id&&userById(id);return u&&!u.locked?u:null},
- signUp({name,email,password,role,google,apple,phone}){email=String(email||"").trim().toLowerCase();const us=users();const viaP=!!(google||apple);
+ user:()=>{if(window.REZ_SHARED){const e=window.REZ_SHARED.email();if(!e)return null;const s=users().find(x=>(x.email||"").toLowerCase()===e);return s&&!s.locked?s:null}
+  const id=get("session",null),u=id&&userById(id);return u&&!u.locked?u:null},
+ signUp({name,email,password,role,google,apple,phone}){if(window.REZ_SHARED)throw Error("New accounts open at launch. On this preview, sign in with one of the four demo accounts.");email=String(email||"").trim().toLowerCase();const us=users();const viaP=!!(google||apple);
   if(!viaP&&String(password||"").length<8)throw Error("Use a password of at least 8 characters");
   const pre=us.find(u=>(u.email||"").toLowerCase()===email);
   // v8: REZ staff can open an account for someone. That person claims it by signing up with the same email.
@@ -278,16 +279,19 @@ const DB={
  resendCode(){const u=DB.user();if(!u)throw Error("Sign in first");const c=String(100000+Math.floor(Math.random()*900000));DB.updateUser({verifyCode:c,codeSentAt:now()});return c},
  verifyEmail(code){const u=DB.user();if(!u)throw Error("Sign in first");if(String(code).trim()!==String(u.verifyCode))throw Error("That code doesn't match. Check the email and try again.");DB.updateUser({emailVerified:true,verifyCode:null,verifiedAt:now()});return true},
  signIn(email,password){email=String(email||"").trim().toLowerCase();if(C.DEMO_LOGINS)ensureDemoSeed();
+  // v9 (preview): sign-in goes through the shared database. This returns a promise.
+  if(window.REZ_SHARED)return window.REZ_SHARED.signIn(email,password).then(r=>{ensureDemoSeed();const u=users().find(x=>(x.email||"").toLowerCase()===email);
+   if(!u)throw Error("No account found for this email.");set("session",u.id);if(r.fresh)window.REZ_SHARED.firstSave();return u});
   // v8.6 (preview only): a demo account whose password nobody has chosen yet takes the first password typed for it.
   const d=C.DEMO_LOGINS&&users().find(u=>u.demo&&(u.email||"").toLowerCase()===email&&!u.pwChangedAt);
   if(d){if(String(password||"").length<8)throw Error("Use a password of at least 8 characters");DB.updateUser({password,pwChangedAt:now(),pwSetAtSignIn:true},d.id);set("session",d.id);return userById(d.id)}
   const u=users().find(u=>(u.email||"").toLowerCase()===email&&u.password&&u.password===password);if(!u)throw Error(users().some(u=>(u.email||"").toLowerCase()===email)?"That password doesn't match this account. Tap Forgot password to set a new one.":"No account with that email. Check the spelling or create an account.");
   if(u.locked)throw Error("This account is locked. Contact REZ customer service on WhatsApp.");set("session",u.id);return u},
  /** v8: change your own password (8+ characters). */
- changePassword(oldPw,newPw){const u=DB.user();if(!u)throw Error("Sign in first");if(u.password&&!u.demo&&u.password!==oldPw)throw Error("Your current password doesn't match");
+ changePassword(oldPw,newPw){const u=DB.user();if(!u)throw Error("Sign in first");if(window.REZ_SHARED){if(String(newPw||"").length<8)throw Error("Use a password of at least 8 characters");return window.REZ_SHARED.changePassword(newPw)}if(u.password&&!u.demo&&u.password!==oldPw)throw Error("Your current password doesn't match");
   if(String(newPw||"").length<8)throw Error("Use a password of at least 8 characters");DB.updateUser({password:newPw,pwChangedAt:now()})},
  /** v8.6: forgot password. Until email sending is connected, the code is shown on screen (like the email check). */
- startReset(email){email=String(email||"").trim().toLowerCase();const u=users().find(u=>(u.email||"").toLowerCase()===email);if(!u)throw Error("No account with that email");
+ startReset(email){if(window.REZ_SHARED)throw Error("Demo account passwords can't be reset from here yet. Ask Claude to reset it.");email=String(email||"").trim().toLowerCase();const u=users().find(u=>(u.email||"").toLowerCase()===email);if(!u)throw Error("No account with that email");
   if(!u.password&&(u.google||u.apple))throw Error("This account signs in with "+(u.google?"Google":"Apple")+". Use that button instead.");
   const code=String(100000+Math.floor(Math.random()*900000));DB.updateUser({resetCode:code,resetAt:now()},u.id);return code},
  finishReset(email,code,pw){email=String(email||"").trim().toLowerCase();const u=users().find(u=>(u.email||"").toLowerCase()===email);
@@ -295,12 +299,12 @@ const DB={
   if(now()-(u.resetAt||0)>30*60e3)throw Error("That code has expired. Ask for a new one.");
   if(String(pw||"").length<8)throw Error("Use a password of at least 8 characters");
   DB.updateUser({password:pw,pwChangedAt:now(),resetCode:null,resetAt:null},u.id);if(u.locked)throw Error("This account is locked. Contact REZ customer service on WhatsApp.");set("session",u.id);return userById(u.id)},
- signOut(){set("session",null)},
+ signOut(){set("session",null);if(window.REZ_SHARED)window.REZ_SHARED.signOut()},
  updateUser(p,id){const s=id||get("session");set("users",users().map(u=>u.id===s?{...u,...p}:u))},
  /** v7: opens a demo account from the sign-in page (preview only, REZ_CONFIG.DEMO_LOGINS). */
- demoSignIn(role){if(!C.DEMO_LOGINS)throw Error("Demo accounts are switched off");ensureDemoSeed();const u=userById("demo-"+role);if(!u)throw Error("No demo account for "+role);set("session",u.id);return u},
+ demoSignIn(role){if(!C.DEMO_LOGINS)throw Error("Demo accounts are switched off");if(window.REZ_SHARED)throw Error("Sign in with the demo email and password.");ensureDemoSeed();const u=userById("demo-"+role);if(!u)throw Error("No demo account for "+role);set("session",u.id);return u},
  demoUsers:()=>DEMO_USERS.map(d=>({...d})),
- staffDemo(){ensureTestSeed();let u=users().find(x=>x.email==="staff@rez.test")||users().find(x=>x.role==="admin");if(!u){const us=users();u={id:"u-staff",name:"REZ Staff",email:"staff@rez.test",password:"rez-test-1",role:"admin",roles:["admin"],saved:[],trips:[],meets:{}};us.push(u);set("users",us)}set("session",u.id);return u},
+ staffDemo(){if(window.REZ_SHARED)throw Error("Sign in with the admin demo account.");ensureTestSeed();let u=users().find(x=>x.email==="staff@rez.test")||users().find(x=>x.role==="admin");if(!u){const us=users();u={id:"u-staff",name:"REZ Staff",email:"staff@rez.test",password:"rez-test-1",role:"admin",roles:["admin"],saved:[],trips:[],meets:{}};us.push(u);set("users",us)}set("session",u.id);return u},
  applications:()=>get("apps",[]),
  apply(a){const x=get("apps",[]);const n={...a,id:uid(),status:"Submitted",created:now()};x.push(n);set("apps",x);return n},
  setAppStatus(id,status){set("apps",get("apps",[]).map(a=>a.id===id?{...a,status}:a))},

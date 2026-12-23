@@ -802,7 +802,10 @@ function authView(mode){
  $("#mode").onclick=e=>{const b=e.target.closest("button");if(b)authView(b.dataset.m)};
  $("#auth").onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));try{
   if(mode==="up"){if(String(d.password).length<8)throw Error("Use a password of at least 8 characters");if(d.password!==d.password2)throw Error("The two passwords don't match");delete d.password2;DB.signUp({...d,role:"tenant"})}
-  else{const u=DB.signIn(d.email,d.password);if(u.pwSetAtSignIn&&u.demo){DB.updateUser({pwSetAtSignIn:false},u.id);toast("Password saved for this demo account")}}
+  else{const u=DB.signIn(d.email,d.password);
+   if(u&&u.then){const btn=e.target.querySelector("button.pill-green");btn.disabled=true;btn.textContent="Signing in…";$("#err").textContent="";
+    u.then(()=>{toast("Welcome!");afterSignIn()}).catch(x=>{$("#err").textContent=x.message;btn.disabled=false;btn.textContent="Sign in"});return}
+   if(u.pwSetAtSignIn&&u.demo){DB.updateUser({pwSetAtSignIn:false},u.id);toast("Password saved for this demo account")}}
   toast("Welcome!");afterSignIn()}catch(x){$("#err").textContent=x.message;if(mode==="in")demoHelp(d.email)}};
  bindPwEyes(app);
  const fg=$("#forgot");if(fg)fg.onclick=()=>forgotSheet($("#auth [name=email]").value);
@@ -826,7 +829,7 @@ function forgotSheet(email){modal(`<div id="fpwrap"><h3 style="margin:0 0 6px">R
  catch(x){$("#fperr").textContent=x.message}}}
 /** v8.4: a demo email that won't sign in gets a plain reason and a way in. Demo accounts have no password until the
  person sets one (Account > Change password), and they only exist on the preview. */
-function demoHelp(email){const m=String(email||"").trim().toLowerCase().match(/^(admin|tenant|landlord|agent)@demo\.rezhomes$/);const box=$("#demohelp");if(box)box.remove();if(!m)return;
+function demoHelp(email){if(window.REZ_SHARED)return;const m=String(email||"").trim().toLowerCase().match(/^(admin|tenant|landlord|agent)@demo\.rezhomes$/);const box=$("#demohelp");if(box)box.remove();if(!m)return;
  const role=m[1],err=$("#err");if(!err)return;
  if(!CFG.DEMO_LOGINS){err.insertAdjacentHTML("afterend",`<p class="note" id="demohelp" style="margin:0">Demo accounts work only on the preview: <a class="textlink" href="preview/#/demo">open the demo accounts</a>.</p>`);return}
  const u=DB.userById("demo-"+role),own=u&&u.pwChangedAt;
@@ -987,7 +990,7 @@ function compress(f){return new Promise((res,rej)=>{const r=new FileReader();r.o
 let ATAB="roles",ADMQ="";
 const TGKIND={inspections:"Approved inspections",referrals:"Referred listings",custom:"Task the agent ticks"};
 function admin(){const u=DB.user();
- if(!isStaff(u))return app.innerHTML=`<div class="card box" style="max-width:480px;margin:30px auto"><h3>REZ staff portal</h3><p class="note">For REZ staff and admins. Sign in with your staff account to continue.</p><button class="pill pill-green" id="sd">Continue as staff</button></div>`,$("#sd").onclick=()=>{DB.staffDemo();toast("Signed in as staff");route()};
+ if(!isStaff(u))return app.innerHTML=`<div class="card box" style="max-width:480px;margin:30px auto"><h3>REZ staff portal</h3><p class="note">For REZ staff and admins. Sign in with your staff account to continue.</p><button class="pill pill-green" id="sd">Continue as staff</button></div>`,$("#sd").onclick=()=>{if(window.REZ_SHARED){location.hash="#/demo";return}DB.staffDemo();toast("Signed in as staff");route()};
  const all=DB.listings(),own=all.filter(l=>!l.sample),pays=DB.payments(),users=DB.users(),U=id=>users.find(x=>x.id===id)||{name:"(unknown)",phone:""};
  const queue=own.filter(l=>l.vstatus==="awaiting_payment"||l.vstatus==="inspection_scheduled");
  const overdue=own.filter(l=>l.status==="expired");
@@ -1402,7 +1405,7 @@ function kycSheet(p){const k=p.kyc||{};const row=(a,b)=>`<div class="it"><small>
 function passwordSheet(){const u=DB.user();modal(`<h3 style="margin:0">Change password</h3><form class="f" id="pwf">${u.password&&!u.demo?`<label class="fl2"><span>Current password</span><input name="o" type="password" required autocomplete="current-password"></label>`:""}
  <label class="fl2"><span>New password</span><input name="n" type="password" required minlength="8" autocomplete="new-password"><small class="note" style="margin:0">At least 8 characters</small></label><label class="fl2"><span>New password again</span><input name="n2" type="password" required minlength="8" autocomplete="new-password"></label>
  <p class="note" id="pwerr" style="color:#c33;margin:0"></p><button class="pill pill-green">Save password</button></form>`);
- $("#pwf").onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));if(d.n!==d.n2)return $("#pwerr").textContent="The two new passwords don't match";try{DB.changePassword(d.o||"",d.n);closeSheet();toast("Password changed")}catch(x){$("#pwerr").textContent=x.message}}}
+ $("#pwf").onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));if(d.n!==d.n2)return $("#pwerr").textContent="The two new passwords don't match";try{const p=DB.changePassword(d.o||"",d.n);if(p&&p.then){p.then(()=>{closeSheet();toast("Password changed")}).catch(x=>{$("#pwerr").textContent=x.message});return}closeSheet();toast("Password changed")}catch(x){$("#pwerr").textContent=x.message}}}
 /** Boarding house register: who lives there, their NRC and WhatsApp, and at least two emergency contacts. Landlord and REZ only. */
 function occupantsSheet(l){const os=DB.occupants(l.id);const ec=n=>`<div class="row3 ecrow"><label class="fl2"><span>Emergency contact ${n} name</span><input name="en${n}" ${n<3?"required":""}></label><label class="fl2"><span>Relation (guardian, parent...)</span><input name="er${n}"></label><label class="fl2"><span>Phone</span><input name="ep${n}" type="tel" ${n<3?"required":""}></label></div>`;
  modal(`<h3 style="margin:0">Occupants · ${esc(l.title)}</h3><p class="note" style="margin:0">Only you and REZ see this register.</p>
@@ -1439,11 +1442,33 @@ function referralView(code){const r=DB.referral(code),a=r&&DB.userById(r.agentId
  <p class="note">Your code <b>${esc(r.code)}</b> is filled in for you when you add your listing.</p><a class="pill pill-green" href="#/account?role=landlord">List my property</a></div>`}
 /** Preview only: one tap opens each demo account. Off on the live site (REZ_CONFIG.DEMO_LOGINS). */
 function demoView(){if(!CFG.DEMO_LOGINS){app.innerHTML=`<div class="card box" style="margin-top:20px"><h3>Demo accounts are switched off on this site</h3></div>`;return}
- const RL={admin:"Admin",tenant:"Tenant",landlord:"Landlord",agent:"Agent"},me=DB.user();
- app.innerHTML=`<div class="fade widepage" style="padding-top:16px"><h1 class="pagetitle">Demo accounts</h1><p class="note">One account for each role, for testing the preview. Tap one to sign in as that person. Anything you change is saved.</p>
- <div class="demogrid">${DB.demoUsers().map(d=>`<div class="card box"><b>${RL[d.role]}: ${esc(d.name)}</b><small class="note">${esc(d.email)}</small><button class="pill pill-green sm" data-demo="${d.role}">${me&&me.id===d.id?"Signed in":"Sign in as "+RL[d.role].toLowerCase()}</button></div>`).join("")}</div>
- <p class="note">To sign in with email and password instead, type the demo email on Sign in with any password of 8 or more characters. The first password you use is saved for that account on this device.</p></div>`;
- app.querySelectorAll("[data-demo]").forEach(b=>b.onclick=()=>{try{const u=DB.demoSignIn(b.dataset.demo);toast("Signed in as "+u.name);location.hash=b.dataset.demo==="admin"?"#/admin":"#/account?role="+b.dataset.demo}catch(x){toast(x.message)}})}
+ const RL={admin:"Admin",tenant:"Tenant",landlord:"Landlord",agent:"Agent"},me=DB.user(),SH=window.REZ_SHARED;
+ const WHAT={admin:"Checks listings, payments, agents and reports.",tenant:"Searches homes, applies and rates where they lived.",landlord:"Lists homes, picks tenants and agrees deposits.",agent:"Takes inspection tasks and earns points."};
+ if(!SH){app.innerHTML=`<div class="fade widepage" style="padding-top:16px"><h1 class="pagetitle">Demo accounts</h1><p class="note">One account for each role, for testing the preview. Tap one to sign in as that person. Anything you change is saved.</p>
+ <div class="demogrid">${DB.demoUsers().map(d=>`<div class="card box"><b>${RL[d.role]}: ${esc(d.name)}</b><small class="note">${esc(d.email)}</small><button class="pill pill-green sm" data-demo="${d.role}">${me&&me.id===d.id?"Signed in":"Sign in as "+RL[d.role].toLowerCase()}</button></div>`).join("")}</div></div>`;
+  app.querySelectorAll("[data-demo]").forEach(b=>b.onclick=()=>{try{const u=DB.demoSignIn(b.dataset.demo);toast("Signed in as "+u.name);location.hash=b.dataset.demo==="admin"?"#/admin":"#/account?role="+b.dataset.demo}catch(x){toast(x.message)}});return}
+ const pick=hashParts().params.get("role");
+ app.innerHTML=`<div class="fade demopick"><h1 class="pagetitle">Pick a demo profile</h1>
+ <p class="note">Every demo account shares one online database, so a change made as the landlord shows up for the tenant too.${me?` You're signed in as ${esc(me.name)}.`:""}</p>
+ <div class="demoroles" role="radiogroup" aria-label="Demo profile">${DB.demoUsers().map(d=>`<button type="button" role="radio" class="demorole" data-role="${d.role}" aria-checked="${pick===d.role}">
+  <b>${RL[d.role]}</b><span>${esc(d.name)}</span><small>${esc(WHAT[d.role]||"")}</small></button>`).join("")}</div>
+ <form class="f card box demoform" id="demoform" ${pick?"":"hidden"} autocomplete="on">
+  <h2 id="demoh">Sign in</h2>
+  <label class="fl2"><span>Email</span><input name="email" type="email" required autocomplete="username" inputmode="email" spellcheck="false"></label>
+  ${pwField("password","Password","current-password")}
+  <p class="note fdesc" id="demonote" style="margin:0"></p>
+  <p class="note" id="err" style="color:#c33;margin:0" role="alert"></p>
+  <button class="pill pill-green" id="demogo">Sign in</button></form></div>`;
+ const f=$("#demoform"),em=f.querySelector("[name=email]");
+ const choose=role=>{app.querySelectorAll(".demorole").forEach(b=>b.setAttribute("aria-checked",String(b.dataset.role===role)));f.hidden=false;f.dataset.role=role;
+  const d=DB.demoUsers().find(x=>x.role===role);$("#demoh").textContent="Sign in as the "+RL[role].toLowerCase();em.value=d.email;
+  $("#demonote").textContent="Email for this profile: "+d.email+". The first time anyone signs in to a profile, the password typed becomes its password. Use at least 8 characters.";
+  $("#demogo").textContent="Sign in as "+RL[role].toLowerCase();$("#err").textContent="";f.querySelector("[name=password]").value="";f.querySelector("[name=password]").focus({preventScroll:true})};
+ app.querySelectorAll(".demorole").forEach(b=>b.onclick=()=>choose(b.dataset.role));if(pick&&RL[pick])choose(pick);
+ bindPwEyes(app);
+ f.onsubmit=e=>{e.preventDefault();const btn=$("#demogo"),label=btn.textContent,role=f.dataset.role;btn.disabled=true;btn.textContent="Signing in…";$("#err").textContent="";
+  Promise.resolve().then(()=>DB.signIn(em.value,f.querySelector("[name=password]").value)).then(u=>{toast("Signed in as "+u.name);location.hash=role==="admin"?"#/admin":"#/account?role="+role})
+   .catch(x=>{$("#err").textContent=x.message;btn.disabled=false;btn.textContent=label})}}
 
 // v8.1: back and forward behave like any website. Every page is its own history entry; going back returns to the
 // same place on the page (and the same filters on Home). A new page opens at the top.
