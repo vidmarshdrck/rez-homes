@@ -801,7 +801,10 @@ function authView(mode){
  </section></div>`;
  $("#mode").onclick=e=>{const b=e.target.closest("button");if(b)authView(b.dataset.m)};
  $("#auth").onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));try{
-  if(mode==="up"){if(String(d.password).length<8)throw Error("Use a password of at least 8 characters");if(d.password!==d.password2)throw Error("The two passwords don't match");delete d.password2;DB.signUp({...d,role:"tenant"})}
+  if(mode==="up"){if(String(d.password).length<8)throw Error("Use a password of at least 8 characters");if(d.password!==d.password2)throw Error("The two passwords don't match");delete d.password2;
+   const p=DB.signUp({...d,role:"tenant"});
+   if(p&&p.then){const btn=e.target.querySelector("button.pill-green");btn.disabled=true;btn.textContent="Creating account…";$("#err").textContent="";
+    p.then(r=>{if(r.pending){checkEmailView(r.email);return}toast("Welcome!");afterSignIn()}).catch(x=>{$("#err").textContent=x.message;btn.disabled=false;btn.textContent="Create account"});return}}
   else{const u=DB.signIn(d.email,d.password);
    if(u&&u.then){const btn=e.target.querySelector("button.pill-green");btn.disabled=true;btn.textContent="Signing in…";$("#err").textContent="";
     u.then(()=>{toast("Welcome!");afterSignIn()}).catch(x=>{$("#err").textContent=x.message;btn.disabled=false;btn.textContent="Sign in"});return}
@@ -810,18 +813,27 @@ function authView(mode){
  bindPwEyes(app);
  const fg=$("#forgot");if(fg)fg.onclick=()=>forgotSheet($("#auth [name=email]").value);
  // Google and Apple sign-in are stand-ins until Supabase Auth is connected. Their emails count as confirmed.
- $("#g").onclick=()=>{const email="google.user."+Date.now()+"@example.com";try{DB.signUp({name:"Google User",email,password:"",role:"tenant",google:true});toast("Welcome!");afterSignIn()}catch(x){$("#err").textContent=x.message}};
- $("#ap").onclick=()=>{const email="apple.user."+Date.now()+"@privaterelay.example.com";try{DB.signUp({name:"Apple User",email,password:"",role:"tenant",apple:true});toast("Welcome!");afterSignIn()}catch(x){$("#err").textContent=x.message}};
+ $("#g").onclick=()=>{if(window.REZ_SHARED){$("#err").textContent="Google sign-in comes at launch. Sign up with your email for now.";return}const email="google.user."+Date.now()+"@example.com";try{DB.signUp({name:"Google User",email,password:"",role:"tenant",google:true});toast("Welcome!");afterSignIn()}catch(x){$("#err").textContent=x.message}};
+ $("#ap").onclick=()=>{if(window.REZ_SHARED){$("#err").textContent="Apple sign-in comes at launch. Sign up with your email for now.";return}const email="apple.user."+Date.now()+"@privaterelay.example.com";try{DB.signUp({name:"Apple User",email,password:"",role:"tenant",apple:true});toast("Welcome!");afterSignIn()}catch(x){$("#err").textContent=x.message}};
 }
+/** v9 (preview): after an email sign-up, the account waits for the emailed link. */
+function checkEmailView(email){app.innerHTML=`<div class="fade card box checkmail" role="status"><h1 class="pagetitle">Check your email</h1>
+ <p>We sent a link to <b>${esc(email)}</b>. Open it on this phone to confirm your email and finish creating your account.</p>
+ <p class="note">No email after a few minutes? Look in your spam folder, or go back and check the address.</p>
+ <button class="pill" id="cmback">Back to sign in</button></div>`;$("#cmback").onclick=()=>{location.hash="#/account";route()}}
 /** v8.6: a password box with a show/hide eye inside it. */
 function pwField(name,label,ac){return`<label class="fl2"><span>${label}</span><span class="pwbox"><input name="${name}" type="password" required autocomplete="${ac}"><button type="button" class="pweye" aria-label="Show password" aria-pressed="false">${EYE}</button></span></label>`}
 const EYE=`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`,
  EYEOFF=`<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19C5.5 19 2 12 2 12a18.5 18.5 0 0 1 4.1-5.1M9.9 5.2A9.6 9.6 0 0 1 12 5c6.5 0 10 7 10 7a18.6 18.6 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2M2 2l20 20"/></svg>`;
 function bindPwEyes(root){root.querySelectorAll(".pweye").forEach(b=>b.onclick=()=>{const i=b.previousElementSibling,show=i.type==="password";i.type=show?"text":"password";b.innerHTML=show?EYEOFF:EYE;b.setAttribute("aria-pressed",show);b.setAttribute("aria-label",show?"Hide password":"Show password");i.focus()})}
 /** v8.6: forgot password. Until email is connected, the 6-digit code shows on screen in place of the email. */
-function forgotSheet(email){modal(`<div id="fpwrap"><h3 style="margin:0 0 6px">Reset your password</h3><p class="note" style="margin:0 0 12px">Enter your email and we'll send you a 6-digit code.</p>
- <form class="f" id="fp1"><label class="fl2"><span>Email</span><input name="email" type="email" required autocomplete="email" value="${esc(email||"")}"></label><p class="note" id="fperr" style="color:#c33;margin:0"></p><button class="pill pill-green">Send code</button></form></div>`);
- $("#fp1").onsubmit=e=>{e.preventDefault();const em=e.target.querySelector("[name=email]").value;try{const code=DB.startReset(em);
+function forgotSheet(email){modal(`<div id="fpwrap"><h3 style="margin:0 0 6px">Reset your password</h3><p class="note" style="margin:0 0 12px">${window.REZ_SHARED?"Enter your email and we'll send you a link to choose a new password.":"Enter your email and we'll send you a 6-digit code."}</p>
+ <form class="f" id="fp1"><label class="fl2"><span>Email</span><input name="email" type="email" required autocomplete="email" value="${esc(email||"")}"></label><p class="note" id="fperr" style="color:#c33;margin:0"></p><button class="pill pill-green">${window.REZ_SHARED?"Send link":"Send code"}</button></form></div>`);
+ $("#fp1").onsubmit=e=>{e.preventDefault();const em=e.target.querySelector("[name=email]").value;
+  if(window.REZ_SHARED){const btn=e.target.querySelector("button");btn.disabled=true;$("#fperr").textContent="";
+   window.REZ_SHARED.recover(em).then(()=>{$("#fpwrap").innerHTML=`<h3 style="margin:0 0 6px">Check your email</h3><p class="note" style="margin:0">If <b>${esc(em)}</b> has a REZ account, we've sent it a link. Open the link on this phone to choose a new password.</p>`})
+    .catch(x=>{$("#fperr").textContent=x.message;btn.disabled=false});return}
+  try{const code=DB.startReset(em);
   $("#fpwrap").innerHTML=`<h3 style="margin:0 0 6px">Enter the code and a new password</h3><p class="note" style="margin:0 0 12px">Email sending isn't connected yet, so here is your code: <b class="mono">${code}</b></p>
   <form class="f" id="fp2"><label class="fl2"><span>6-digit code</span><input name="code" inputmode="numeric" required autocomplete="one-time-code"></label>${pwField("pw","New password","new-password")}${pwField("pw2","Confirm new password","new-password")}<p class="note" id="fperr" style="color:#c33;margin:0"></p><button class="pill pill-green">Save and sign in</button></form>`;
   bindPwEyes($("#sheet"));
@@ -1487,3 +1499,8 @@ function goBack(){if((navNo()||0)>NAV.first)history.back();else location.hash="#
 document.addEventListener("click",e=>{const b=e.target.closest("[data-back]");if(!b)return;e.preventDefault();goBack()});
 NAV.first=navNo()||stampNav();
 addEventListener("hashchange",()=>{const n=navNo();if(n&&n in NAV.pos)return route("back");if(!n)stampNav();route()});route();
+// v9 (preview): a page opened from a confirmation or reset email.
+(()=>{const S=window.REZ_SHARED;if(!S)return;const lk=S.takeLink();
+ if(lk.error)setTimeout(()=>toast("That link didn't work: "+lk.error+". Ask for a new one."),300);
+ else if(lk.type==="recovery"&&DB.user())setTimeout(()=>{passwordSheet();toast("Choose a new password")},300);
+ else if(lk.type&&DB.user())setTimeout(()=>toast("Email confirmed. Welcome to REZ!"),300)})();

@@ -115,6 +115,11 @@ ensureDemoSeed();
 // migrate v2 records (status "pending", verified flag) once
 (()=>{const a=get("listings",[]);if(a.some(l=>!l.vstatus)){set("listings",a.map(l=>l.vstatus?l:{...l,vstatus:l.verified?"verified":"awaiting_payment",payConfirmed:false}))}})();
 const users=()=>get("users",[]), userById=id=>users().find(u=>u.id===id);
+/** v9: an account that signed in through the shared database gets its own record the first time (everyone starts as a tenant). */
+function ensureSharedUser(){const S=window.REZ_SHARED,e=S&&S.email();if(!e)return null;let u=users().find(x=>(x.email||"").toLowerCase()===e);if(u)return u;
+ u={id:"u"+uid(),name:S.name()||e.split("@")[0],email:e,role:"tenant",roles:["tenant"],phone:"",google:false,apple:false,emailVerified:true,plan:"starter",subPaidUntil:0,saved:[],trips:[],meets:{},created:now()};
+ const us=users();us.push(u);set("users",us);return u}
+ensureSharedUser();
 const plan=u=>C.PLANS.find(p=>p.id===(u?.plan||"starter"))||C.PLANS[0];
 const subActive=u=>!!u&&(u.subPaidUntil||0)>now();
 const raw=()=>get("listings",[]);
@@ -268,7 +273,12 @@ const DB={
  users, userById,
  user:()=>{if(window.REZ_SHARED){const e=window.REZ_SHARED.email();if(!e)return null;const s=users().find(x=>(x.email||"").toLowerCase()===e);return s&&!s.locked?s:null}
   const id=get("session",null),u=id&&userById(id);return u&&!u.locked?u:null},
- signUp({name,email,password,role,google,apple,phone}){if(window.REZ_SHARED)throw Error("New accounts open at launch. On this preview, sign in with one of the four demo accounts.");email=String(email||"").trim().toLowerCase();const us=users();const viaP=!!(google||apple);
+ signUp({name,email,password,role,google,apple,phone}){
+  // v9 (preview): email sign-up goes through the shared database, which emails a confirmation link. Returns a promise.
+  if(window.REZ_SHARED){if(google||apple)return Promise.reject(Error((google?"Google":"Apple")+" sign-in comes at launch. Sign up with your email for now."));
+   if(String(password||"").length<8)return Promise.reject(Error("Use a password of at least 8 characters"));
+   return window.REZ_SHARED.signUp({name,email,password}).then(r=>{if(!r.confirmed)return{pending:true,email:r.email};const u=ensureSharedUser();return{user:u}})}
+  email=String(email||"").trim().toLowerCase();const us=users();const viaP=!!(google||apple);
   if(!viaP&&String(password||"").length<8)throw Error("Use a password of at least 8 characters");
   const pre=us.find(u=>(u.email||"").toLowerCase()===email);
   // v8: REZ staff can open an account for someone. That person claims it by signing up with the same email.
@@ -281,7 +291,7 @@ const DB={
  signIn(email,password){email=String(email||"").trim().toLowerCase();if(C.DEMO_LOGINS)ensureDemoSeed();
   // v9 (preview): sign-in goes through the shared database. This returns a promise.
   if(window.REZ_SHARED)return window.REZ_SHARED.signIn(email,password).then(r=>{ensureDemoSeed();const u=users().find(x=>(x.email||"").toLowerCase()===email);
-   if(!u)throw Error("No account found for this email.");set("session",u.id);if(r.fresh)window.REZ_SHARED.firstSave();return u});
+   const me=u||ensureSharedUser();if(!me)throw Error("No account found for this email.");set("session",me.id);if(r.fresh)window.REZ_SHARED.firstSave();return me});
   // v8.6 (preview only): a demo account whose password nobody has chosen yet takes the first password typed for it.
   const d=C.DEMO_LOGINS&&users().find(u=>u.demo&&(u.email||"").toLowerCase()===email&&!u.pwChangedAt);
   if(d){if(String(password||"").length<8)throw Error("Use a password of at least 8 characters");DB.updateUser({password,pwChangedAt:now(),pwSetAtSignIn:true},d.id);set("session",d.id);return userById(d.id)}

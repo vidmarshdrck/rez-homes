@@ -920,3 +920,4 @@ a.pill[href*="wa.me"]::before,a.pill[href*="whatsapp"]::before{content:"";width:
 .demoform{display:grid;gap:12px}.demoform h2{font-size:20px;margin:0}
 @media(min-width:760px){.demoroles{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .demoform[hidden]{display:none}
+.checkmail{max-width:520px;margin:24px auto;display:grid;gap:12px}.checkmail p{margin:0;text-wrap:pretty}.checkmail .pill{justify-self:start}
