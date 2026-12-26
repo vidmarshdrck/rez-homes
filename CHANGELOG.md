@@ -1,6 +1,12 @@
 # REZ Homes: change history
 Property listings and advertising for Zambia. No investment product.
 
+## v9.1 (26 Dec 2026): photos online and email sign-up on the preview
+- Photos picked on a phone (listings, profile photos, inspection photos) are uploaded to the `rez-photos` storage bucket and the record keeps the photo's web address.
+- Email sign-up: Supabase emails a confirmation link that opens the preview signed in as a new tenant. Forgot password emails a link to choose a new password.
+- Only the demo accounts and emails in the `rez_testers` table can read or change the shared rows on the preview.
+- Before launch: set the Site URL and redirect address in Supabase, and connect an email sender (Supabase's own sender only reaches the project's team).
+
 ## v9 (23 Dec 2026): shared database on the preview
 - The preview now keeps its data in one shared Supabase database (project "rez-homes"), one row per record in `rez_rows`.
   Every device and every demo account sees the same listings, applications and reviews. The live site still uses this browser only.
