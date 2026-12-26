@@ -2,7 +2,8 @@
 // every account sees the same listings, applications and reviews. Each record is one row in the rez_rows table, and
 // photos go to the rez-photos storage bucket. Loaded before data.js. Accounts sign in through Supabase Auth: the four
 // demo accounts (first password typed becomes theirs) and email sign-ups (confirmed by an emailed link). Only the demo
-// accounts and listed testers can read or change rows on the preview. The live site never loads this file.
+// accounts and listed testers see everything; everyone else sees listings and reviews, their own rows and rows about them,
+// and can change only what is theirs (the database's rules decide). The live site never loads this file.
 (function(){
  const C=window.REZ_CONFIG||{},S=C.SHARED_DB;if(!S||!S.url||!S.key)return;
  const P=C.STORAGE_PREFIX||"rez_",AUTH="rezsh__auth",SNAP="rezsh__snap",BUCKET="rez-photos";
@@ -16,7 +17,9 @@
  const tell=m=>{try{window.toast&&window.toast(m)}catch(e){}};
  const back=()=>location.origin+location.pathname; // where emailed links come back to
  // Passwords never go online: accounts sign in through Supabase.
- const clean=(col,x)=>{if(col!=="users"||!x||typeof x!=="object")return x;const y={};for(const k in x)if(!/^(password|pw|reset|verifyCode)/i.test(k))y[k]=x[k];return y};
+ const clean=(col,x)=>{if(col!=="users"||!x||typeof x!=="object")return x;const y={};for(const k in x)if(!/^(password|pw|reset|verifyCode|kyc$)/i.test(k))y[k]=x[k];return y};
+ // ID details (NRC or passport, addresses, referees) go in a separate private row that only the person and REZ staff can read.
+ const kycRows=v=>Array.isArray(v)?v.filter(u=>u&&u.id!=null&&u.kyc&&u.email).map((u,i)=>({collection:"userkyc",id:String(u.id),pos:i,data:{email:String(u.email).toLowerCase(),kyc:u.kyc}})):[];
  const toRows=(col,v)=>{
   if(Array.isArray(v)&&v.length&&v.every(x=>x&&typeof x==="object"&&x.id!=null)&&new Set(v.map(x=>String(x.id))).size===v.length)
    return v.map((x,i)=>({collection:col,id:String(x.id),pos:i,data:clean(col,x)}));
@@ -27,7 +30,7 @@
  const decode=t=>{try{return JSON.parse(decodeURIComponent(escape(atob(t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")))))}catch(e){return{}}};
  const keep=(j,tester)=>({token:j.access_token,refresh:j.refresh_token,exp:Date.now()+((+j.expires_in||3600)-60)*1000,
   email:String((j.user&&j.user.email)||decode(j.access_token).email||"").toLowerCase(),name:((j.user&&j.user.user_metadata)||decode(j.access_token).user_metadata||{}).name||"",tester:!!tester});
- const canWrite=()=>{const a=auth();return!!(a&&a.tester)};
+ const canWrite=()=>!!auth();
 
  // ---- talking to Supabase ----
  function xhr(method,url,headers,body){const r=new XMLHttpRequest();r.open(method,url,false);for(const k in headers)r.setRequestHeader(k,headers[k]);r.send(body||null);return r}
@@ -50,9 +53,11 @@
  // Write what came from the database into this browser. Returns true when anything changed.
  function apply(rows){const by={};rows.forEach(r=>(by[r.collection]=by[r.collection]||[]).push(r));
   const snap={};let changed=false;
+  const kyc={};(by.userkyc||[]).forEach(r=>{kyc[r.id]=r.data&&r.data.kyc});snap.userkyc={};(by.userkyc||[]).forEach(r=>snap.userkyc[r.id]=JSON.stringify(r.data));
   COLS.forEach(col=>{const k=P+col,cur=LS.getItem(k);
    if(by[col]){snap[col]={};by[col].forEach(r=>snap[col][r.id]=JSON.stringify(r.data));
-    const s=JSON.stringify(fromRows(by[col]));if(cur!==s){LS.setItem(k,s);changed=true}}
+    let v=fromRows(by[col]);if(col==="users"&&Array.isArray(v))v=v.map(u=>kyc[u.id]?{...u,kyc:kyc[u.id]}:u);
+    const s=JSON.stringify(v);if(cur!==s){LS.setItem(k,s);changed=true}}
    else if(cur!=null){LS.removeItem(k);changed=true}});
   jset(SNAP,snap);return changed}
 
@@ -62,8 +67,8 @@
  const blobOf=d=>{const i=d.indexOf(","),bin=atob(d.slice(i+1)),u=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);return new Blob([u],{type:d.slice(5,d.indexOf(";"))})};
  async function upload(t,col,d){const type=d.slice(5,d.indexOf(";")),ext=type.split("/")[1].replace("jpeg","jpg");
   const path=col+"/"+(await hex(d))+"."+ext;
-  const r=await fetch(S.url+"/storage/v1/object/"+BUCKET+"/"+path,{method:"POST",headers:{apikey:S.key,Authorization:"Bearer "+t,"Content-Type":type,"x-upsert":"true"},body:blobOf(d)});
-  if(!r.ok&&r.status!==409)throw Error("photo "+r.status);
+  const r=await fetch(S.url+"/storage/v1/object/"+BUCKET+"/"+path,{method:"POST",headers:{apikey:S.key,Authorization:"Bearer "+t,"Content-Type":type},body:blobOf(d)});
+  if(!r.ok){const why=await r.text().catch(()=>"");if(!(r.status===409||/exists|uplicate/i.test(why)))throw Error("photo "+r.status)}
   return S.url+"/storage/v1/object/public/"+BUCKET+"/"+path}
  // Walks a record and uploads every photo still kept as text. Returns the record with online addresses.
  async function swapPhotos(t,col,v){let n=0;const walk=async x=>{
@@ -77,20 +82,26 @@
  function schedule(){clearTimeout(timer);timer=setTimeout(push,700)}
  async function push(){if(busy){schedule();return}if(!canWrite()){pending.clear();return}const t=await token();if(!t||!pending.size)return;busy=true;
   const cols=[...pending];pending.clear();const snap=jget(SNAP,{});
+  let refused=0;
   try{for(const col of cols){let v=jget(P+col,null);
     const sw=await swapPhotos(t,col,v);
     if(sw.n){const cur=LS.getItem(P+col);if(cur===JSON.stringify(v)){v=sw.out;LS.setItem(P+col,JSON.stringify(v))}else{pending.add(col);continue}}
-    const rows=toRows(col,v),old=snap[col]||{},seen={};
-    rows.forEach(r=>seen[r.id]=1);
-    const gone=Object.keys(old).filter(id=>!seen[id]);
-    const changedRows=rows.filter(r=>old[r.id]!==JSON.stringify(r.data));
-    if(changedRows.length){const r=await fetch(S.url+"/rest/v1/rez_rows?on_conflict=collection,id",{method:"POST",
-      headers:{...H(t),Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(changedRows)});if(!r.ok)throw Error("save "+r.status)}
-    if(gone.length){const list=gone.map(id=>'"'+id.replace(/"/g,'\\"')+'"').join(",");
-     const r=await fetch(S.url+"/rest/v1/rez_rows?collection=eq."+encodeURIComponent(col)+"&id=in.("+encodeURIComponent(list)+")",{method:"DELETE",headers:H(t)});
-     if(!r.ok)throw Error("remove "+r.status)}
-    snap[col]={};rows.forEach(r=>snap[col][r.id]=JSON.stringify(r.data))}
-   jset(SNAP,snap);if(pending.size)schedule()}
+    const sets=[[col,toRows(col,v)]];if(col==="users")sets.push(["userkyc",kycRows(v)]);
+    for(const [sc,rows] of sets){const old=snap[sc]||{},seen={};
+     rows.forEach(r=>seen[r.id]=1);
+     const gone=sc==="userkyc"?[]:Object.keys(old).filter(id=>!seen[id]);
+     const changedRows=rows.filter(r=>old[r.id]!==JSON.stringify(r.data));
+     const save=list=>fetch(S.url+"/rest/v1/rez_rows?on_conflict=collection,id",{method:"POST",headers:{...H(t),Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify(list)});
+     if(changedRows.length){const r=await save(changedRows);
+      if(r.status===401||r.status===403){for(const row of changedRows){const r1=await save([row]);if(r1.status===401||r1.status===403){refused++;continue}if(!r1.ok)throw Error("save "+r1.status)}}
+      else if(!r.ok)throw Error("save "+r.status)}
+     if(gone.length){const list=gone.map(id=>'"'+id.replace(/"/g,'\\"')+'"').join(",");
+      const r=await fetch(S.url+"/rest/v1/rez_rows?collection=eq."+encodeURIComponent(sc)+"&id=in.("+encodeURIComponent(list)+")",{method:"DELETE",headers:H(t)});
+      if(!r.ok)throw Error("remove "+r.status)}
+     snap[sc]={};rows.forEach(r=>snap[sc][r.id]=JSON.stringify(r.data))}}
+   jset(SNAP,snap);if(pending.size)schedule();
+   // Something belonged to another account: show what the database holds again.
+   if(refused){tell("Some changes weren't saved because they belong to another account.");try{const rows=await pullAsync(t);if(apply(rows)&&typeof window.route==="function")window.route(true)}catch(e){}}}
   catch(e){cols.forEach(c=>pending.add(c));if(!warned){warned=true;tell("Couldn't save to the shared database. Retrying.")}setTimeout(schedule,5000)}
   finally{busy=false}}
  function pushAll(){COLS.forEach(c=>{if(LS.getItem(P+c)!=null)pending.add(c)});schedule()}
@@ -105,7 +116,8 @@
 
  // ---- first load: if signed in, read the shared data before the app starts ----
  let ready=false;
- try{const a=refreshSync();if(a&&a.tester){const rows=pullSync(a.token);if(rows.length){apply(rows);ready=true}else{jset(SNAP,{});ready="empty"}}}catch(e){}
+ try{const a=refreshSync();const rows=pullSync(a?a.token:null);
+  if(rows.length){apply(rows);ready=true}else if(a&&a.tester){jset(SNAP,{});ready="empty"}}catch(e){}
 
  window.REZ_SYNC={changed(k,s){if(!canWrite())return;if(k.indexOf(P)!==0)return;const col=k.slice(P.length);if(COLS.indexOf(col)<0)return;pending.add(col);schedule()}};
  const net=()=>Error("Can't reach the shared database. Check your connection and try again.");
@@ -131,9 +143,8 @@
     if(!c.ok)throw Error("Couldn't set up this demo account just now. Try again in a minute.");
     r=await tryIn();if(!r.ok)throw Error("Couldn't sign in just now. Try again in a minute.")}
    const j=await r.json(),tester=await testerAsync(j.access_token),a=keep(j,tester);setAuth(a);
-   if(!tester)return{email:a.email,fresh:false,tester:false};
    const rows=await pullAsync(a.token);
-   if(rows.length){apply(rows);return{email:a.email,fresh:false,tester:true}}
+   if(rows.length||!tester){apply(rows);return{email:a.email,fresh:false,tester}}
    jset(SNAP,{});pushAll();return{email:a.email,fresh:true,tester:true}},
   /** Email sign-up. Supabase emails a confirmation link that opens this page signed in. */
   async signUp({name,email,password}){email=String(email||"").trim().toLowerCase();
@@ -155,6 +166,8 @@
    if(!r.ok)throw Error("We couldn't send the reset email just now. Try again later.");
    return true},
   signOut(){const a=auth();setAuth(null);LS.removeItem(SNAP);
+   // keep only what a signed-out visitor may see on this device
+   COLS.forEach(c=>{if(["listings","reviews","pointsCfg","clock"].indexOf(c)<0)LS.removeItem(P+c)});
    if(a)fetch(S.url+"/auth/v1/logout",{method:"POST",headers:H(a.token)}).catch(()=>{})},
   async changePassword(pw){const t=await token();if(!t)throw Error("Sign in again first.");
    const r=await fetch(S.url+"/auth/v1/user",{method:"PUT",headers:H(t),body:JSON.stringify({password:String(pw)})});
@@ -164,6 +177,6 @@
  };
  if(ready==="empty")setTimeout(pushAll,0);
  // Coming back to the tab picks up changes made on other devices or in the Supabase table editor.
- document.addEventListener("visibilitychange",async()=>{if(document.visibilityState!=="visible"||pending.size||busy||!canWrite())return;const t=await token();if(!t)return;
+ document.addEventListener("visibilitychange",async()=>{if(document.visibilityState!=="visible"||pending.size||busy)return;const t=await token();
   try{const rows=await pullAsync(t);if(rows.length&&apply(rows)&&typeof window.route==="function")window.route(true)}catch(e){}});
 })();
