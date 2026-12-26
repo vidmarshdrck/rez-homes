@@ -1,6 +1,10 @@
 # REZ Homes: change history
 Property listings and advertising for Zambia. No investment product.
 
+## v9.2 (26 Dec 2026): account rules on the preview
+- Database rules (supabase/preview_account_rules.sql): signed-out visitors see listings and reviews; signed-in accounts change only what is theirs or what is about them; nobody can give themselves a role; ID details sit in private rows.
+- The site reads what each account may see, and puts back anything the database refuses, with a short message.
+
 ## v9.1 (26 Dec 2026): photos online and email sign-up on the preview
 - Photos picked on a phone (listings, profile photos, inspection photos) are uploaded to the `rez-photos` storage bucket and the record keeps the photo's web address.
 - Email sign-up: Supabase emails a confirmation link that opens the preview signed in as a new tenant. Forgot password emails a link to choose a new password.
